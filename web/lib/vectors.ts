@@ -36,7 +36,11 @@ export async function loadVectors(word: string): Promise<YearVecs | null> {
       const row = (await loadRowMap()).get(key);
       if (row === undefined) return null;
       const start = row * FILE_BYTES;
+      // no-store: Chrome serialises concurrent Range requests to one cacheable
+      // URL behind a cache lock (~40 slices took 9s); bypassing the HTTP cache
+      // lets them run in parallel. Slices are memoised in `cache` above.
       const res = await fetch(`${DATA_BASE}/vecs.bin`, {
+        cache: "no-store",
         headers: { Range: `bytes=${start}-${start + FILE_BYTES - 1}` },
       });
       if (!res.ok) return null;

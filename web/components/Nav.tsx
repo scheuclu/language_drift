@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "intro" },
-  { href: "/space", label: "explore" },
+  { href: "/", label: "words" },
+  { href: "/space", label: "map" },
   { href: "/arith", label: "arith" },
 ];
 
@@ -26,7 +26,7 @@ export function Nav() {
           {LINKS.map((l) => {
             const active =
               l.href === "/"
-                ? pathname === "/"
+                ? pathname === "/" || pathname.startsWith("/w/")
                 : pathname === l.href || pathname.startsWith(l.href + "/");
             return (
               <li key={l.href}>

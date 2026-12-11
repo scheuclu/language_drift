@@ -1,6 +1,6 @@
 # Language Drift
 
-**[→ Live demo: language-drift.vercel.app](https://language-drift.vercel.app)**
+**[→ Live demo: worddrift.xyz](https://worddrift.xyz)**
 
 Twelve Word2Vec models — one per year, 2014 through 2025, trained on a billion tokens of Common Crawl each, against a shared TWEC/compass so the same word has 12 directly-comparable positions. The result is a quantitative, interactive view of how English usage actually changed over the last decade.
 
@@ -12,10 +12,10 @@ Twelve Word2Vec models — one per year, 2014 through 2025, trained on a billion
 
 | | |
 |---|---|
-| ![explore](docs/img/explore.png) | **`/explore` — constellation view.** Pick a word; scroll to scrub through the years. Watch a word's nearest neighbors fly in and out as its meaning shifts. |
+| (Word journey) | **`/w/[word]` — a word's journey.** Type any word. See the neighbours it left, the neighbours it joined, the year it flipped, and how much of that is signal versus sampling noise. |
+| (Feed) | **`/` — what flipped, and when.** Every word is scored for "stable before, stable after, different across". The top scorers are listed by year and tagged: world events, machine-written prose, or web spam taking a word over. |
 | ![space](docs/img/space.gif) | **`/space` — embedding cloud.** All 52,894 vocabulary words projected to 2D via UMAP. Features interactive semantic axes (e.g. `science` vs `music`) and movement heatmaps. |
-| ![ternary](docs/img/ternary.png) | **`/ternary` — three-pole projection.** Pick three anchor words (e.g. `encryption`, `scam`, `money`) and watch a target sweep cryptography → scams → money. |
-| (Distribution) | **`/llm` — the frequency fan.** Watch the distribution of every common English word "tear open" after 2022 as machine-generated text floods the web. |
+| (Arithmetic) | **`/arith` — word arithmetic.** `king − man + woman` on the 2025 vectors. |
 
 ## Findings
 
@@ -60,6 +60,8 @@ FineWeb (Common Crawl, 2014–2025)
    ▼
 6. Pack per-word data into single binaries, host on Vercel Blob (range-fetched)
 ```
+
+**Noise depends on frequency.** The ~0.07/year floor holds only for common words (above ~128 uses per million). A word at 2–4 per million moves ~0.50 cosine year to year from sampling alone, so raw total drift partly rewards rarity. The site's feed uses a changepoint score instead (`scripts/precompute_feed.py`), and each word page states its own noise level.
 
 Cross-year comparability is the whole game: independently-trained models each live in their own arbitrarily-rotated space, so raw cosines across years are noise. This project uses **TWEC/compass** — a shared context space trained on all years and frozen, then per-year word vectors trained against it — so the years are comparable *by construction*.
 
@@ -118,6 +120,7 @@ uv run python scripts/precompute_arithmetic.py # arith.bin
 uv run python scripts/precompute_tsne.py       # space.bin (2D UMAP)
 uv run python scripts/precompute_llm.py        # llm.json
 uv run python scripts/pack_web_data.py         # pack to binaries
+uv run python scripts/precompute_feed.py       # web/lib/feed.json (committed)
 ```
 
 </details>
