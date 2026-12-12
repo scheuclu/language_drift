@@ -20,9 +20,8 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import ALIGNED_DIR, ANCHOR_YEAR, TOKENS_DIR, VOCAB_DIR, YEARS
-from pipeline.vocab import load_vocab
+from analysis.web_vocab import PRESENT_PM, load_web_vocab
 
-MIN_FREQ_ANYWHERE = 500  # was 3000; lowered now that data is hosted on Blob (no size cap)
 TOP_K = 25
 SIM_DECIMALS = 3
 DRIFT_DECIMALS = 3
@@ -57,31 +56,9 @@ def main() -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"device={device}")
 
-    vocab = load_vocab(VOCAB_DIR / "vocab.json")
+    vocab, inv_vocab, freq_matrix, pm_matrix, eligible_ids = load_web_vocab()
     vocab_size = len(vocab)
-    inv_vocab = {wid: w for w, wid in vocab.items()}
-    print(f"vocab: {vocab_size:,}")
-
-    print("loading per-year freq files...")
-    freq_matrix = np.zeros((vocab_size, len(YEARS)), dtype=np.int64)
-    for yi, year in enumerate(YEARS):
-        with open(TOKENS_DIR / f"{year}_freqs.json") as f:
-            fy = json.load(f)
-        for w, wid in vocab.items():
-            freq_matrix[wid, yi] = fy.get(w, 0)
     max_freq = freq_matrix.max(axis=1)
-
-    eligible_ids = []
-    for wid in range(vocab_size):
-        if wid == 0:
-            continue
-        w = inv_vocab[wid]
-        if not is_clean(w):
-            continue
-        if max_freq[wid] < MIN_FREQ_ANYWHERE:
-            continue
-        eligible_ids.append(wid)
-    eligible_ids = np.array(eligible_ids, dtype=np.int64)
     print(f"eligible words after filter: {len(eligible_ids):,}")
 
     print("loading aligned embeddings...")
@@ -107,18 +84,26 @@ def main() -> None:
         En = E / (E.norm(dim=1, keepdim=True) + 1e-12)
         Q_all = En[eligible_tensor]
         N = En[neighbor_tensor]
+        # A word that was not in use this year has no position this year: it
+        # cannot be anyone's neighbour, and it gets no neighbour list itself.
+        present = pm_matrix[eligible_ids, yi] >= PRESENT_PM
+        absent_cols = torch.from_numpy(~present).to(device)
         for cstart in range(0, len(eligible_ids), CHUNK_SIZE):
             cend = min(cstart + CHUNK_SIZE, len(eligible_ids))
             sims = Q_all[cstart:cend] @ N.T  # (chunk, len(neighbor_ids))
+            sims[:, absent_cols] = -2.0
             top_sims, top_idx = sims.topk(TOP_K + 1, dim=1)
             top_sims_np = top_sims.cpu().numpy()
             top_idx_np = top_idx.cpu().numpy()
             for i, wid in enumerate(eligible_ids[cstart:cend].tolist()):
                 row = []
+                if not present[cstart + i]:
+                    per_word_neighbors[wid][year] = row
+                    continue
                 for j in range(TOP_K + 1):
                     nid_in_neighbors = int(top_idx_np[i, j])
                     nid = int(neighbor_pos_to_vocab[nid_in_neighbors])
-                    if nid == wid:
+                    if nid == wid or top_sims_np[i, j] < -1.5:
                         continue
                     row.append((inv_vocab[nid], float(top_sims_np[i, j])))
                     if len(row) >= TOP_K:
