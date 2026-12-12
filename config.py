@@ -1,7 +1,8 @@
 import os
 from pathlib import Path
 
-YEARS = list(range(2014, 2026))
+YEARS = ([int(y) for y in os.environ["LD_YEARS"].split(",")] if os.environ.get("LD_YEARS")
+         else list(range(2014, 2026)))
 
 # LD_* environment overrides exist for smoke tests and budget experiments;
 # production values are the literals here.
@@ -30,8 +31,11 @@ ANCHOR_YEAR = 2018
 DATA_DIR = Path(os.environ.get("LD_DATA_DIR", "data"))
 TOKENS_DIR = DATA_DIR / "tokens"
 VOCAB_DIR = DATA_DIR / "vocab"
-MODELS_DIR = Path("models")
+MODELS_DIR = Path(os.environ.get("LD_MODELS_DIR", "models"))
 EMBEDDINGS_DIR = MODELS_DIR / "embeddings"
 ALIGNED_DIR = MODELS_DIR / "aligned"
 DRIFT_DIR = MODELS_DIR / "drift"
 TENSORBOARD_DIR = Path("runs")
+
+# Where the precompute_* scripts write the site's data (a build intermediate, never committed).
+WEB_DATA_DIR = Path(os.environ.get("LD_WEB_DATA_DIR", Path(__file__).resolve().parent / "web" / "public" / "data"))

@@ -11,10 +11,14 @@ Run after the precompute_* scripts; then upload packed/ + manifest/arith/space t
 Blob under data/vN/.
 """
 import json
+import sys
 from pathlib import Path
 
-WD = Path(__file__).resolve().parent.parent / "web" / "public" / "data"
-STRIDE = 12 * 300 * 4  # 14,400 bytes per word (12 years x 300 dims x float32)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from config import EMBEDDING_DIM, WEB_DATA_DIR, YEARS  # noqa: E402
+
+WD = WEB_DATA_DIR
+STRIDE = len(YEARS) * EMBEDDING_DIM * 4  # bytes per word: years x dims x float32 (14,400 for 12 years)
 
 
 def main():
