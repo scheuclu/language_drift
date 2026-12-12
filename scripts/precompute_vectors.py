@@ -16,11 +16,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from config import ALIGNED_DIR, TOKENS_DIR, VOCAB_DIR, YEARS
+from config import ALIGNED_DIR, TOKENS_DIR, VOCAB_DIR, YEARS, WEB_DATA_DIR
 from analysis.web_vocab import load_web_vocab
 
 WORD_RE = re.compile(r"^[a-z]{2,20}$")
-OUT_DIR = Path(__file__).resolve().parent.parent / "web" / "public" / "data" / "vecs"
+OUT_DIR = WEB_DATA_DIR / "vecs"
 
 
 def is_clean(word: str) -> bool:

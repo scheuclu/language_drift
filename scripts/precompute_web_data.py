@@ -19,7 +19,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from config import ALIGNED_DIR, ANCHOR_YEAR, TOKENS_DIR, VOCAB_DIR, YEARS
+from config import ALIGNED_DIR, ANCHOR_YEAR, TOKENS_DIR, VOCAB_DIR, YEARS, WEB_DATA_DIR
 from analysis.web_vocab import PRESENT_PM, load_web_vocab
 
 TOP_K = 25
@@ -27,7 +27,7 @@ SIM_DECIMALS = 3
 DRIFT_DECIMALS = 3
 CHUNK_SIZE = 1024
 WORD_RE = re.compile(r"^[a-z]{2,20}$")  # match vectors/tsne/arith so the packed sets align
-OUT_DIR = Path(__file__).resolve().parent.parent / "web" / "public" / "data"
+OUT_DIR = WEB_DATA_DIR
 
 # Words that pass the freq/regex filters and rank high on drift but are noise,
 # not cultural shifts: online-gambling/casino SEO spam, affiliate/forum-template

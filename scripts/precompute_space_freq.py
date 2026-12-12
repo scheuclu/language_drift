@@ -13,9 +13,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from config import TOKENS_DIR, YEARS
+from config import TOKENS_DIR, YEARS, WEB_DATA_DIR
 
-OUT = Path(__file__).resolve().parent.parent / "web" / "public" / "data"
+OUT = WEB_DATA_DIR
 
 
 def main() -> None:
