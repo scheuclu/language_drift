@@ -60,7 +60,8 @@ def _child(kind: str, args: list[str]) -> None:
     if kind == "tokenize":
         tokenize_snapshot(args[0], int(args[1]))
     elif kind == "encode":
-        encode_snapshot(args[0], load_vocab(VOCAB_DIR / "vocab.json"))
+        encode_snapshot(args[0], load_vocab(VOCAB_DIR / "vocab.json"),
+                        max_tokens=int(args[1]) or None)
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(0)
@@ -73,6 +74,8 @@ def main():
     parser.add_argument("--all", action="store_true", help="Process all years")
     parser.add_argument("--build-vocab", action="store_true", help="Build shared vocabulary from frequency files")
     parser.add_argument("--encode", action="store_true", help="Encode tokenized text to ID arrays")
+    parser.add_argument("--encode-tokens-per-year", type=int,
+                        help="Encode only this many tokens per year (an equal share per snapshot)")
     parser.add_argument("--_task", help=argparse.SUPPRESS)
     parser.add_argument("--_args", nargs="*", help=argparse.SUPPRESS)
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
@@ -104,7 +107,9 @@ def main():
 
     if args.encode:
         years = years or vocab_years
-        tasks = [(s,) for y in years for s in get_snapshots(y)]
+        cap = args.encode_tokens_per_year
+        tasks = [(s, str(cap // len(get_snapshots(y)) if cap else 0))
+                 for y in years for s in get_snapshots(y)]
         print(f"Encoding {len(tasks)} snapshots, {args.workers} workers", flush=True)
         vsize = len(load_vocab(VOCAB_DIR / "vocab.json"))
 

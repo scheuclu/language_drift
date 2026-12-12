@@ -135,32 +135,43 @@ def merge_year(year: int, tokens_dir: Path | None = None) -> dict:
     return meta
 
 
-def encode_snapshot(snapshot: str, vocab: dict[str, int], tokens_dir: Path | None = None) -> int:
-    """Map one snapshot's tokens to int32 ids. Idempotent per vocabulary size."""
+def encode_snapshot(snapshot: str, vocab: dict[str, int], tokens_dir: Path | None = None,
+                    max_tokens: int | None = None) -> int:
+    """Map one snapshot's tokens to int32 ids. Idempotent per (vocabulary, max_tokens).
+
+    `max_tokens` encodes only the start of the snapshot. The text on disk may
+    hold more than the run wants to train on, and ids cost 4 bytes per token.
+    """
     d = snap_dir(tokens_dir)
     out = d / f"{snapshot}.npy"
     stamp = d / f"{snapshot}.npy.json"
     if out.exists() and stamp.exists():
         with open(stamp) as f:
             s = json.load(f)
-        if s.get("vocab_size") == len(vocab):
+        if s.get("vocab_size") == len(vocab) and s.get("max_tokens") == max_tokens:
             return s["n"]
     get = vocab.get
     chunks: list[np.ndarray] = []
+    n = 0
     with gzip.open(d / f"{snapshot}.txt.gz", "rt") as f:
         buf: list[int] = []
         for line in f:
             buf.extend(get(t, 0) for t in line.split())
             if len(buf) >= 4_000_000:
                 chunks.append(np.asarray(buf, dtype=np.int32))
+                n += len(buf)
                 buf = []
+                if max_tokens and n >= max_tokens:
+                    break
         if buf:
             chunks.append(np.asarray(buf, dtype=np.int32))
     arr = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int32)
+    if max_tokens:
+        arr = arr[:max_tokens]
     tmp = d / f"{snapshot}.tmp.npy"
     np.save(tmp, arr)
     os.replace(tmp, out)
-    _atomic_json(stamp, {"n": int(len(arr)), "vocab_size": len(vocab)})
+    _atomic_json(stamp, {"n": int(len(arr)), "vocab_size": len(vocab), "max_tokens": max_tokens})
     return int(len(arr))
 
 
