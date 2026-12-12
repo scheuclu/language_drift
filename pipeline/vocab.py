@@ -2,46 +2,77 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from config import MAX_VOCAB_SIZE, MIN_WORD_FREQ, MIN_YEARS_FOR_VOCAB, YEARS
+import numpy as np
+
+from config import MAX_VOCAB_SIZE, MIN_WORD_PM, MIN_YEARS_FOR_VOCAB, YEARS
+
+
+def load_year_freqs(freq_dir: Path, years: list[int]) -> dict[int, dict[str, int]]:
+    out = {}
+    for year in years:
+        freq_path = freq_dir / f"{year}_freqs.json"
+        if not freq_path.exists():
+            raise FileNotFoundError(f"Missing frequency file: {freq_path}")
+        with open(freq_path) as f:
+            out[year] = json.load(f)
+    return out
 
 
 def build_shared_vocab(
     freq_dir: Path,
     years: list[int] | None = None,
 ) -> dict[str, int]:
-    years = years or YEARS
-    year_freqs: dict[int, Counter] = {}
+    """One vocabulary for all years.
 
-    for year in years:
-        freq_path = freq_dir / f"{year}_freqs.json"
-        if not freq_path.exists():
-            raise FileNotFoundError(f"Missing frequency file: {freq_path}")
-        with open(freq_path) as f:
-            year_freqs[year] = Counter(json.load(f))
+    A word is in if it reaches MIN_WORD_PM uses per million in at least
+    MIN_YEARS_FOR_VOCAB years. The threshold is per million, not a raw count,
+    so it does not move when the per-year token budget changes. With
+    MIN_YEARS_FOR_VOCAB well below the number of years, words that arrive late
+    (or die early) are kept; the per-year counts written by `save_year_counts`
+    say in which years a word's vector means anything.
+    """
+    years = years or YEARS
+    year_freqs = load_year_freqs(freq_dir, years)
 
     year_presence: Counter[str] = Counter()
     total_freq: Counter[str] = Counter()
 
-    for year, freqs in year_freqs.items():
+    for freqs in year_freqs.values():
+        min_count = MIN_WORD_PM * sum(freqs.values()) / 1e6
         for word, count in freqs.items():
-            if count >= MIN_WORD_FREQ:
+            if count >= min_count:
                 year_presence[word] += 1
                 total_freq[word] += count
 
-    candidates = [
-        word
-        for word, num_years in year_presence.items()
-        if num_years >= MIN_YEARS_FOR_VOCAB
-    ]
-
-    candidates.sort(key=lambda w: total_freq[w], reverse=True)
+    candidates = [w for w, n in year_presence.items() if n >= MIN_YEARS_FOR_VOCAB]
+    candidates.sort(key=lambda w: (-total_freq[w], w))  # ties broken by spelling: deterministic
     candidates = candidates[:MAX_VOCAB_SIZE]
 
     vocab = {"<UNK>": 0}
     for i, word in enumerate(candidates, start=1):
         vocab[word] = i
-
     return vocab
+
+
+def save_year_counts(vocab: dict[str, int], freq_dir: Path, out_path: Path,
+                     years: list[int] | None = None) -> np.ndarray:
+    """[V, n_years] int64 raw counts, row order = vocab ids, plus per-year totals.
+
+    This is the presence record: a word with a near-zero count in a year was
+    not in use, and its vector for that year is just its warm start.
+    """
+    years = years or YEARS
+    year_freqs = load_year_freqs(freq_dir, years)
+    counts = np.zeros((len(vocab), len(years)), dtype=np.int64)
+    for j, year in enumerate(years):
+        freqs = year_freqs[year]
+        for word, i in vocab.items():
+            if i:
+                counts[i, j] = freqs.get(word, 0)
+    totals = np.array([sum(year_freqs[y].values()) for y in years], dtype=np.int64)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(out_path, counts=counts, totals=totals, years=np.array(years))
+    return counts
 
 
 def save_vocab(vocab: dict[str, int], path: Path) -> None:

@@ -39,11 +39,16 @@ export type Journey = {
   rare: boolean[]; // per year: too rare to place reliably
   landmarks: Landmark[];
   path: { x: number; y: number }[]; // hero position per year
+  // Everything above covers only the years the word was in use. If that is
+  // not the whole period, these say when it arrived and when it faded.
+  arrived: number | null;
+  faded: number | null;
 };
 
 const D = VECTOR_DIM;
 const NY = VECTOR_N_YEARS;
 const RARE_PM = 2; // below this a single year's vector is mostly noise
+const PRESENT_PM = 0.2; // below this the word was not in use; mirrors analysis/web_vocab.py
 const FLIP_SCORE = 0.07;
 const DRIFT_SCORE = 0.05;
 const ROLE_DELTA = 0.06;
@@ -91,10 +96,11 @@ function blockMean(S: number[][], r0: number, r1: number, c0: number, c1: number
 }
 
 export function findSplit(S: number[][]): { k: number; score: number } {
-  let best = { k: 2, score: -1 };
-  for (let k = 2; k <= NY - 2; k++) {
-    const within = Math.min(blockMean(S, 0, k, 0, k, true), blockMean(S, k, NY, k, NY, true));
-    const score = within - blockMean(S, 0, k, k, NY, false);
+  const n = S.length;
+  let best = { k: Math.min(2, n), score: -1 };
+  for (let k = 2; k <= n - 2; k++) {
+    const within = Math.min(blockMean(S, 0, k, 0, k, true), blockMean(S, k, n, k, n, true));
+    const score = within - blockMean(S, 0, k, k, n, false);
     if (score > best.score) best = { k, score };
   }
   return best;
@@ -113,27 +119,38 @@ export async function buildJourney(raw: string): Promise<Journey | null> {
   const [data, vecs] = await Promise.all([loadWord(word), loadVectors(word)]);
   if (!data || !vecs) return null;
 
-  const hero = Array.from({ length: NY }, (_, y) => unit(yearVec(vecs, y)));
+  // The word's live window: from the first to the last year it was in use.
+  // Outside it the stored vector is only the shared starting point, so those
+  // years are left out of every comparison.
+  const pmAll = data.f.map((c) => c / 1000);
+  let first = pmAll.findIndex((p) => p >= PRESENT_PM);
+  let last = pmAll.length - 1 - [...pmAll].reverse().findIndex((p) => p >= PRESENT_PM);
+  if (first < 0 || last - first < 2) [first, last] = [0, NY - 1];
+  const win = range(first, last + 1);
+  const n = win.length;
+
+  const hero = win.map((y) => unit(yearVec(vecs, y)));
   const selfSim = hero.map((a) => hero.map((b) => dot(a, b)));
-  const pm = data.f.map((c) => c / 1000);
+  const pm = win.map((y) => pmAll[y]);
   const rare = pm.map((p) => p < RARE_PM);
 
   // --- what kind of journey is this? ---
   const { k, score } = findSplit(selfSim);
+  const b = Math.min(4, Math.floor(n / 2)); // size of the early and late blocks
   let kind: JourneyKind = "steady";
   let split = k;
-  if (score >= FLIP_SCORE) kind = "flip";
+  if (n >= 4 && score >= FLIP_SCORE) kind = "flip";
   else {
-    const within = Math.min(blockMean(selfSim, 0, 4, 0, 4, true), blockMean(selfSim, NY - 4, NY, NY - 4, NY, true));
-    if (within - blockMean(selfSim, 0, 4, NY - 4, NY, false) >= DRIFT_SCORE) kind = "drift";
-    split = NY / 2;
+    const within = b >= 2 ? Math.min(blockMean(selfSim, 0, b, 0, b, true), blockMean(selfSim, n - b, n, n - b, n, true)) : 0;
+    if (b >= 2 && within - blockMean(selfSim, 0, b, n - b, n, false) >= DRIFT_SCORE) kind = "drift";
+    split = Math.floor(n / 2);
   }
-  const preYears = kind === "flip" ? range(0, split) : range(0, 4);
-  const postYears = kind === "flip" ? range(split, NY) : range(NY - 4, NY);
+  const preYears = kind === "flip" ? range(0, split) : range(0, Math.max(b, 1));
+  const postYears = kind === "flip" ? range(split, n) : range(n - Math.max(b, 1), n);
 
   // --- landmarks: the words it kept company with, held fixed ---
   const best = new Map<string, number>();
-  for (const list of data.n)
+  for (const list of win.map((y) => data.n[y] ?? []))
     for (const [w, s] of list.slice(0, 10)) {
       if (related(w, word)) continue;
       best.set(w, Math.max(best.get(w) ?? -1, s));
@@ -201,8 +218,8 @@ export async function buildJourney(raw: string): Promise<Journey | null> {
 
   return {
     word,
-    years: data.y,
-    counts: data.f,
+    years: win.map((y) => data.y[y]),
+    counts: win.map((y) => data.f[y]),
     pm,
     selfSim,
     split,
@@ -221,6 +238,8 @@ export async function buildJourney(raw: string): Promise<Journey | null> {
       y: ys[i] / sy,
     })),
     path: hero.map((_, y) => ({ x: xs[nL + y] / sx, y: ys[nL + y] / sy })),
+    arrived: first > 0 ? data.y[first] : null,
+    faded: last < NY - 1 ? data.y[last] : null,
   };
 }
 

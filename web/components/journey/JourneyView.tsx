@@ -60,6 +60,12 @@ function Verdict({ j }: { j: Journey }) {
         .
       </>
     );
+  if (j.arrived)
+    return (
+      <>
+        It arrived beside <W ws={names("stayed", 4)} role="stayed" /> and has stayed there.
+      </>
+    );
   return (
     <>
       It held its ground. The company it keeps in {j.years[j.years.length - 1]} is the company it kept in{" "}
@@ -165,11 +171,19 @@ export function JourneyView({ word }: { word: string }) {
       </main>
     );
 
-  const first = j.counts.slice(0, 3).reduce((a, b) => a + b, 0) / 3;
-  const last = j.counts.slice(-3).reduce((a, b) => a + b, 0) / 3;
+  const span = Math.min(3, Math.max(1, Math.floor(ny / 2)));
+  const first = j.counts.slice(0, span).reduce((a, b) => a + b, 0) / span;
+  const last = j.counts.slice(-span).reduce((a, b) => a + b, 0) / span;
   const ratio = last / Math.max(first, 1);
-  const kicker =
-    j.kind === "flip" ? `flipped in ${j.years[j.split]}` : j.kind === "drift" ? "drifted slowly" : "held still";
+  const kicker = j.arrived
+    ? `arrived in ${j.arrived}`
+    : j.faded
+      ? `faded after ${j.faded}`
+      : j.kind === "flip"
+        ? `flipped in ${j.years[j.split]}`
+        : j.kind === "drift"
+          ? "drifted slowly"
+          : "held still";
   const atEnd = yearIndex >= ny - 1;
   const meanPm = j.pm.reduce((a, b) => a + b, 0) / ny;
 
@@ -195,6 +209,8 @@ export function JourneyView({ word }: { word: string }) {
             {j.word}
           </h1>
           <p className="mt-6 text-lg sm:text-2xl leading-relaxed text-foreground/70 max-w-3xl">
+            {j.arrived && <>It was barely in use before {j.arrived}. </>}
+            {j.faded && <>It all but vanished after {j.faded}. </>}
             <Verdict j={j} />
           </p>
           <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2 font-mono text-xs text-foreground/60">
@@ -202,7 +218,7 @@ export function JourneyView({ word }: { word: string }) {
               <span className="text-foreground">
                 {ratio >= 1.5 ? `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}× more common` : ratio <= 0.67 ? `${(1 / ratio).toFixed(1)}× rarer` : "about as common"}
               </span>{" "}
-              than in {j.years[0]}–{String(j.years[2]).slice(2)}
+              than in {span > 1 ? `${j.years[0]}–${String(j.years[span - 1]).slice(2)}` : j.years[0]}
             </span>
             <span>
               <span className="text-foreground">{fmtCount(j.counts[ny - 1])}</span> uses in {j.years[ny - 1]}

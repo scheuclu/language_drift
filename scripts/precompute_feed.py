@@ -57,6 +57,8 @@ def tag(to: list[str]) -> str:
     return "world"
 
 
+PRESENT_PM = 0.2       # mirrors analysis/web_vocab.py: below this a word was not in use
+ARRIVALS_PER_YEAR = 14
 NOISE_EDGES = [0, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 1e12]
 
 
@@ -100,7 +102,12 @@ def main():
             noise.append({"pm": a, "median": round(float(np.median(s[m])), 3),
                           "p90": round(float(np.percentile(s[m], 90)), 3)})
 
-    # --- changepoint score ---
+    # --- presence: a word's vector only means something in years it was used ---
+    present = F >= PRESENT_PM
+    always = present.all(1)
+    first = np.where(present.any(1), present.argmax(1), ny)
+
+    # --- changepoint score (words in use the whole period) ---
     S = np.einsum("nyd,nzd->nyz", V, V)
     best = np.full(n, -1.0)
     bk = np.zeros(n, dtype=int)
@@ -109,11 +116,11 @@ def main():
         wa = (S[:, :k, :k].sum((1, 2)) - k) / (k * (k - 1))
         wb = (S[:, k:, k:].sum((1, 2)) - nb) / (nb * (nb - 1))
         sc = np.minimum(wa, wb) - S[:, :k, k:].mean((1, 2))
-        m = sc > best
+        m = (sc > best) & always
         best[m], bk[m] = sc[m], k
 
     # --- landmarks for before/after neighbours ---
-    lm_idx = np.where(F.mean(1) >= LANDMARK_FREQ_PM)[0]
+    lm_idx = np.where((F.mean(1) >= LANDMARK_FREQ_PM) & always)[0]
     L = V[lm_idx].mean(1)
     L /= np.linalg.norm(L, axis=1, keepdims=True) + 1e-9
 
@@ -145,7 +152,23 @@ def main():
             before, after = contrast(int(i), k)
             items.append({"w": words[i], "s": round(float(best[i]), 3),
                           "from": before, "to": after, "t": tag(after)})
-        years.append({"year": YEARS[k], "words": items})
+        # Words that were not in use before this year and stayed afterwards.
+        born = np.where((first == k) & present[:, k:].all(1))[0]
+        born = born[np.argsort(-F[born, k:].mean(1))][:ARRIVALS_PER_YEAR]
+        arrivals = []
+        for i in born:
+            post = V[i, k:].mean(0)
+            sims = L @ (post / np.linalg.norm(post))
+            near = []
+            for j in np.argsort(-sims):
+                w = words[lm_idx[j]]
+                if related(w, words[i]) or any(related(w, o) for o in near):
+                    continue
+                near.append(w)
+                if len(near) == 3:
+                    break
+            arrivals.append({"w": words[i], "to": near})
+        years.append({"year": YEARS[k], "words": items, "arrivals": arrivals})
 
     out = {"years": years, "noise": noise}
     args.out.write_text(json.dumps(out, separators=(",", ":")))
@@ -154,6 +177,8 @@ def main():
         print(y["year"], ", ".join(
             f"{it['w']} ({'/'.join(it['from'][:2])} -> {'/'.join(it['to'][:2])})"
             for it in y["words"] if it["t"] != "spam"))
+        if y["arrivals"]:
+            print("   new:", ", ".join(it["w"] for it in y["arrivals"]))
 
 
 if __name__ == "__main__":

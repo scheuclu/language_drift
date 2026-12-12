@@ -22,9 +22,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import ALIGNED_DIR, TOKENS_DIR, VOCAB_DIR, YEARS
-from pipeline.vocab import load_vocab
+from analysis.web_vocab import load_web_vocab
 
-MIN_FREQ_ANYWHERE = 500  # was 3000; lowered now that data is hosted on Blob (no size cap)
 WORD_RE = re.compile(r"^[a-z]{2,20}$")
 OUT_DIR = Path(__file__).resolve().parent.parent / "web" / "public" / "data"
 ARITH_YEAR = max(YEARS)
@@ -35,30 +34,9 @@ def is_clean(word: str) -> bool:
 
 
 def main() -> None:
-    vocab = load_vocab(VOCAB_DIR / "vocab.json")
-    inv_vocab = {wid: w for w, wid in vocab.items()}
+    vocab, inv_vocab, freq_matrix, pm_matrix, eligible_ids = load_web_vocab()
     vocab_size = len(vocab)
-
-    print("loading per-year freq files...")
-    freq_matrix = np.zeros((vocab_size, len(YEARS)), dtype=np.int64)
-    for yi, year in enumerate(YEARS):
-        with open(TOKENS_DIR / f"{year}_freqs.json") as f:
-            fy = json.load(f)
-        for w, wid in vocab.items():
-            freq_matrix[wid, yi] = fy.get(w, 0)
     max_freq = freq_matrix.max(axis=1)
-
-    eligible_ids = []
-    for wid in range(vocab_size):
-        if wid == 0:
-            continue
-        w = inv_vocab[wid]
-        if not is_clean(w):
-            continue
-        if max_freq[wid] < MIN_FREQ_ANYWHERE:
-            continue
-        eligible_ids.append(wid)
-    eligible_ids = np.array(eligible_ids, dtype=np.int64)
     print(f"eligible words: {len(eligible_ids):,}")
 
     print(f"loading aligned/{ARITH_YEAR}.npy...")

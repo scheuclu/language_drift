@@ -17,11 +17,19 @@ uv sync                              # install deps
 # Current TWEC/compass training pipeline:
 uv run python scripts/twec_full.py [--smoke] [--device cuda|cpu]
 
+# Subsets / budget experiments (all optional; defaults reproduce the full run):
+uv run python scripts/twec_full.py --years 2019 2020 2021 --slice-cap 1000000000 --slice-epochs 3 --out models/DIR
+uv run python scripts/noise_table.py models/DIR   # year-to-year movement by frequency band
+
+# Rented pods (RunPod). Every pod gets a deadline and ends itself when idle:
+python3 scripts/pod.py status | volume | create | extend | terminate   # see its docstring
+bash scripts/pod_job.sh <name> [--then-shutdown] -- <cmd>             # on the pod
+
 # Re-tune slice training (warm-start from existing compass):
 uv run python scripts/twec_tune_slices.py --epochs E --lr L --out models/DIR [--device cuda]
 
 # Legacy per-year training & post-hoc alignment:
-uv run python scripts/run_data_pipeline.py [--year Y | --all | --build-vocab | --encode]
+uv run python scripts/run_data_pipeline.py [--year Y | --years Y.. | --all | --build-vocab | --encode] [--workers N]
 uv run python scripts/run_training.py     [--year Y | --all] [--device cuda|cpu]
 uv run python scripts/run_analysis.py     [--align | --drift | --all]
 
@@ -47,17 +55,19 @@ uv run python scripts/precompute_feed.py [--data web/public/data/packed]
 The pipeline has hard ordering dependencies — each stage consumes artifacts the previous stage writes to `data/` or `models/` (both gitignored). Changing a stage's output format will break every downstream stage.
 
 ```
-1A stream+tokenize (per year)  ─► data/tokens/{year}_tokenized.txt.gz
-                                  data/tokens/{year}_freqs.json
-                                  data/tokens/{year}_meta.json
+1A stream+tokenize (per snapshot) ─► data/tokens/snap/{snapshot}.txt.gz
+   one child process per snapshot       data/tokens/snap/{snapshot}.freq.json, .meta.json
+   then merged per year              ─► data/tokens/{year}_freqs.json, {year}_meta.json
                        │
                        ▼ (needs ALL years' freqs)
 1B build-vocab                 ─► data/vocab/vocab.json   (id 0 = <UNK>)
+                                  data/vocab/year_counts.npz  ([V, years] raw counts)
                        │
-                       ▼ (needs vocab + per-year tokenized text)
-1C encode                      ─► data/tokens/{year}.npy  (int32, ~4 GB/year)
+                       ▼ (needs vocab + per-snapshot tokenized text)
+1C encode (per snapshot)       ─► data/tokens/snap/{snapshot}.npy  (int32)
+                                  data/tokens/{year}_offsets.json  (order + sizes)
                        │
-                       ▼ (loads npy fully into RAM)
+                       ▼ (a year's snapshots are concatenated in RAM)
 Stage 2  train — TWEC/compass  ─► models/embeddings_twec_full/{year}.npy (V × 300)
   (scripts/twec_full.py)          shared frozen-context frame, no alignment;
                        │          copied into models/aligned/ for the export
@@ -71,11 +81,13 @@ Stage 4  Vercel Blob           ─► data/v4/* — the client range-fetches one
 ```
 
 Key cross-cutting facts:
-- **All hyperparameters and paths live in `config.py`.** Don't hardcode them in modules — import. `YEARS = range(2014, 2026)`, `ANCHOR_YEAR=2018`, `EMBEDDING_DIM=300`, `BATCH_SIZE=32768`, `WINDOW_SIZE=10`, `NUM_NEGATIVE_SAMPLES=15`, `NUM_EPOCHS=3`, `LEARNING_RATE=0.0075`, `MAX_VOCAB_SIZE=200_000`, `MIN_WORD_FREQ=50`, `MIN_YEARS_FOR_VOCAB=11`, `SEED=42`.
+- **All hyperparameters and paths live in `config.py`.** Don't hardcode them in modules — import. `YEARS = range(2014, 2026)`, `ANCHOR_YEAR=2018`, `EMBEDDING_DIM=300`, `BATCH_SIZE=32768`, `WINDOW_SIZE=10`, `NUM_NEGATIVE_SAMPLES=15`, `NUM_EPOCHS=3`, `LEARNING_RATE=0.0075`, `MAX_VOCAB_SIZE=200_000`, `MIN_WORD_PM=0.05`, `MIN_YEARS_FOR_VOCAB=2`, `COMPASS_TOKENS_PER_YEAR=300M`, `SEED=42`. `LD_DATA_DIR` and `LD_TARGET_TOKENS_PER_YEAR` environment overrides exist for smoke tests and budget experiments.
+- **A word is in the vocabulary if it reaches `MIN_WORD_PM` uses per million in at least `MIN_YEARS_FOR_VOCAB` (2) years.** Late arrivals (chatgpt, tiktok) are therefore in. In years where a word was not in use its vector is just the compass warm start: read presence from `data/vocab/year_counts.npz` before interpreting a position.
 - **Vocab is shared across all years** — every year's embedding matrix has the same row order keyed by `vocab.json`. This is what makes alignment and drift comparison possible. Never re-build vocab per year or re-order rows.
 - **A year is composed of multiple `CC-MAIN-YYYY-WW` snapshots** registered in `pipeline/snapshot_registry.py`. `TARGET_TOKENS_PER_YEAR` (1B) is split evenly across the year's snapshots, and each snapshot is filtered to `language_score >= LANGUAGE_SCORE_THRESHOLD` (0.65).
-- **Stage 1A is resumable** via `data/tokens/{year}_checkpoint.json` (per-snapshot completion). If you change the tokenizer or filter, you must delete the checkpoint and `_tokenized.txt.gz` for that year — partial re-runs will mix incompatible token streams.
-- **Stage 2 loads the full `{year}.npy` token array into RAM** (~4 GB/year, 128 GB host assumed); `GPUSkipGramSampler` then moves the subsampled token stream onto the GPU and draws batches directly in the train loop via `sample_batch` (no `DataLoader`). The map-style `SkipGramDataset` in `training/dataset.py` is legacy/unused.
+- **Stage 1 works per snapshot and is idempotent.** A snapshot is tokenized when `snap/{snapshot}.meta.json` exists and encoded when `snap/{snapshot}.npy.json` matches the vocabulary size; re-running skips finished ones. Each snapshot runs in its own child process that leaves with `os._exit` (the streaming reader can hang a normal interpreter shutdown, which deadlocked a process pool). If you change the tokenizer or filter, delete `data/tokens/snap/`.
+- **One slice "epoch" is one sampled context per kept token, not every pair in the window.** `twec_full.py` runs `len(sampler) // BATCH_SIZE` batches per epoch, so three epochs see roughly a tenth of the pairs a classic word2vec epoch would.
+- **Stage 2 loads a year's token ids into RAM** (4 bytes/token; subsampling is chunked so peak RAM stays near the array size); `GPUSkipGramSampler` then moves the subsampled token stream onto the GPU and draws batches directly in the train loop via `sample_batch` (no `DataLoader`). The map-style `SkipGramDataset` in `training/dataset.py` is legacy/unused.
 - **SGNS implementation detail (`training/word2vec.py`):** two dense embedding tables (`center_embeddings`, `context_embeddings`) trained with dense `torch.optim.Adam`; only `center_embeddings.weight` is saved as the final per-year embedding. In TWEC, `context_embeddings` is frozen to the shared compass and only `center_embeddings` is trained per year.
 - **Subsampling and the negative-sampling noise table are built inside `GPUSkipGramSampler.__init__`** (`training/dataset.py`) from `word_freqs`. The noise distribution is unigram^0.75 with `<UNK>` (id 0) zeroed out.
 - **Determinism:** `set_seed(SEED)` is called at the top of `train_year` and sets `torch.backends.cudnn.deterministic = True`. Preserve this when editing the training loop.

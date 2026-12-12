@@ -17,6 +17,7 @@ interrupted run can simply be relaunched.
 """
 import argparse
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -27,9 +28,10 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import (
-    BATCH_SIZE, EMBEDDING_DIM, NUM_NEGATIVE_SAMPLES, SEED,
+    BATCH_SIZE, COMPASS_TOKENS_PER_YEAR, EMBEDDING_DIM, NUM_EPOCHS, NUM_NEGATIVE_SAMPLES, SEED,
     SUBSAMPLING_THRESHOLD, TOKENS_DIR, VOCAB_DIR, WINDOW_SIZE, YEARS,
 )
+from pipeline.data_pipeline import load_year_tokens
 from pipeline.vocab import load_vocab
 from training.dataset import GPUSkipGramSampler
 from training.train import _lr_at, set_seed
@@ -52,9 +54,7 @@ def combined_freqs(years):
 
 
 def load_tokens(y, cap):
-    arr = np.load(TOKENS_DIR / f"{y}.npy", mmap_mode="r")
-    arr = arr[:cap] if cap else arr
-    return np.ascontiguousarray(arr)
+    return load_year_tokens(y, cap)
 
 
 def build_sampler(tokens, freqs, V, id_to_word, device):
@@ -89,16 +89,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--years", type=int, nargs="+", help="subset of years (default: all)")
+    ap.add_argument("--out", type=Path, help="output dir (default: models/embeddings_twec_full)")
+    ap.add_argument("--slice-cap", type=int, help="tokens per year for slices (default: all)")
+    ap.add_argument("--compass-cap", type=int, help=f"tokens per year for the compass (default: {COMPASS_TOKENS_PER_YEAR:,})")
+    ap.add_argument("--slice-epochs", type=int, help=f"passes per year (default: {NUM_EPOCHS})")
+    ap.add_argument("--compass-from", type=Path, help="reuse a compass (_compass.npz) from another run")
     a = ap.parse_args()
 
     if a.smoke:
-        years = [2014, 2015]
-        out = Path("models/embeddings_twec_full_smoke")
+        years = a.years or [2014, 2015]
+        out = a.out or Path("models/embeddings_twec_full_smoke")
         compass_cap, slice_cap, compass_epochs, slice_epochs = 3_000_000, 3_000_000, 1, 1
     else:
-        years = list(YEARS)
-        out = Path("models/embeddings_twec_full")
-        compass_cap, slice_cap, compass_epochs, slice_epochs = 300_000_000, None, 1, 3
+        years = a.years or list(YEARS)
+        out = a.out or Path("models/embeddings_twec_full")
+        compass_cap, slice_cap, compass_epochs, slice_epochs = (
+            a.compass_cap or COMPASS_TOKENS_PER_YEAR, a.slice_cap, 1, a.slice_epochs or NUM_EPOCHS)
     out.mkdir(parents=True, exist_ok=True)
 
     vocab = load_vocab(VOCAB_DIR / "vocab.json")
@@ -108,6 +115,8 @@ def main():
 
     # ---- 1. compass (resumable) ----
     compass_path = out / "_compass.npz"
+    if a.compass_from and not compass_path.exists():
+        shutil.copy(a.compass_from, compass_path)
     if compass_path.exists():
         print("[compass] already present, loading", flush=True)
         cz = np.load(compass_path)
@@ -126,7 +135,8 @@ def main():
         run_training(compass, sampler, tb, compass.parameters(), "compass", a.device)
         compass_ctx = compass.context_embeddings.weight.detach().clone()
         compass_ctr = compass.center_embeddings.weight.detach().clone()
-        np.savez(compass_path, context=compass_ctx.cpu().numpy(), center=compass_ctr.cpu().numpy())
+        np.savez(out / "_compass.tmp.npz", context=compass_ctx.cpu().numpy(), center=compass_ctr.cpu().numpy())
+        (out / "_compass.tmp.npz").replace(compass_path)
         print("[compass] saved", flush=True)
         del sampler, compass
         torch.cuda.empty_cache()
@@ -148,7 +158,9 @@ def main():
         tb = (len(sampler) // BATCH_SIZE) * slice_epochs
         print(f"[slice {y}] {tb:,} batches (subsampled {len(sampler):,})", flush=True)
         run_training(model, sampler, tb, [model.center_embeddings.weight], f"slice{y}", a.device)
-        np.save(ypath, model.center_embeddings.weight.detach().cpu().numpy())
+        tmp = out / f"{y}.tmp.npy"  # write-then-rename: a killed pod never leaves a half file
+        np.save(tmp, model.center_embeddings.weight.detach().cpu().numpy())
+        tmp.replace(ypath)
         print(f"[slice {y}] saved -> {ypath}", flush=True)
         del sampler, model
         torch.cuda.empty_cache()
