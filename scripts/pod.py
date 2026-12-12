@@ -59,7 +59,8 @@ while true; do
   sleep 20
   NOW=$(date +%s)
   if [ -f /tmp/pod_shutdown ]; then echo "guard: shutdown requested" >>/tmp/guard.log; break; fi
-  if [ $((NOW - BOOT)) -gt "$LD_MAX_SECONDS" ]; then echo "guard: lifetime reached" >>/tmp/guard.log; break; fi
+  MAX=$(cat /tmp/pod_max_seconds 2>/dev/null || echo "$LD_MAX_SECONDS")
+  if [ $((NOW - BOOT)) -gt "$MAX" ]; then echo "guard: lifetime reached" >>/tmp/guard.log; break; fi
   HB=$(stat -c %Y /tmp/pod_heartbeat 2>/dev/null || echo "$BOOT")
   if [ $((NOW - HB)) -gt "$LD_IDLE_SECONDS" ]; then echo "guard: idle" >>/tmp/guard.log; break; fi
 done
@@ -202,8 +203,9 @@ def cmd_create(a) -> None:
 
 def cmd_extend(a) -> None:
     p = api("PATCH", f"/pods/{a.pod_id}", {"stopAt": deadline(a.hours)})
-    print(f"Pod {a.pod_id}: provider deadline now {p.get('stopAt')}. "
-          f"(The guard's own lifetime, set at creation, is unchanged.)")
+    print(f"Pod {a.pod_id}: provider deadline now {p.get('stopAt')}.\n"
+          f"The guard's own lifetime counts from boot and is separate. To move it, on the pod:\n"
+          f"  echo <seconds-since-boot> > /tmp/pod_max_seconds")
 
 
 def cmd_terminate(a) -> None:
