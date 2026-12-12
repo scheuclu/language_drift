@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import { Nav } from "@/components/Nav";
+import { Motion } from "@/components/Motion";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
@@ -74,8 +75,10 @@ export default function RootLayout({
                 {/* filmic atmosphere over the whole site (non-interactive) */}
                 <div className="fx-vignette" aria-hidden />
                 <div className="fx-grain" aria-hidden />
-                <Nav />
-                {children}
+                <Motion>
+                    <Nav />
+                    {children}
+                </Motion>
             </body>
         </html>
     );

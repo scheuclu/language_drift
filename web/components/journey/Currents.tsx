@@ -15,8 +15,8 @@ export function Currents({ journey, yearIndex, onYear }: Props) {
   const [hot, setHot] = useState<string | null>(null);
   const [hoverYear, setHoverYear] = useState<number | null>(null);
   const small = W < 640;
-  const H = small ? 320 : 400;
-  const gutter = small ? 92 : 128;
+  const H = small ? 320 : W < 900 ? 420 : 480;
+  const gutter = small ? 92 : 140;
   const top = 18;
   const bottom = 30;
   const ny = journey.years.length;
@@ -40,7 +40,7 @@ export function Currents({ journey, yearIndex, onYear }: Props) {
       .curve(curveMonotoneX);
     const spread = (items: { l: Landmark; at: number }[]) => {
       const out = items.map((d) => ({ ...d })).sort((a, b) => a.at - b.at);
-      const gap = small ? 14 : 17;
+      const gap = small ? 14 : 19;
       for (let it = 0; it < 40; it++)
         for (let i = 1; i < out.length; i++)
           if (out[i].at - out[i - 1].at < gap) {
@@ -73,8 +73,8 @@ export function Currents({ journey, yearIndex, onYear }: Props) {
       onMouseLeave={() => setHot(null)}
       className="absolute flex items-center gap-1.5 font-mono whitespace-nowrap hover:underline underline-offset-4"
       style={{
-        top: d.at - 8,
-        fontSize: small ? 10.5 : 12.5,
+        top: d.at - (small ? 8 : 9),
+        fontSize: small ? 10.5 : 13.5,
         ...(side === "l" ? { right: W - gutter + 8, flexDirection: "row-reverse" as const } : { left: W - gutter + 8 }),
         color: hot && hot !== d.l.w ? "rgba(232,230,224,0.3)" : "rgba(232,230,224,0.88)",
       }}
@@ -87,7 +87,7 @@ export function Currents({ journey, yearIndex, onYear }: Props) {
   return (
     <div>
       {moved && (
-        <div className="flex gap-5 mb-3 font-mono text-[11px] text-foreground/70">
+        <div className="flex gap-5 mb-4 font-mono text-[11px] sm:text-xs text-foreground/70">
           <span className="flex items-center gap-2">
             <span className="w-4 h-0.5 rounded" style={{ background: ROLE_INK.left }} /> drifted away from
           </span>
@@ -130,19 +130,19 @@ export function Currents({ journey, yearIndex, onYear }: Props) {
           {ticks.map((t) => (
             <g key={t}>
               <line x1={gutter} x2={W - gutter} y1={y(t)} y2={y(t)} stroke="rgba(232,230,224,0.07)" />
-              <text x={gutter - 6} y={y(t) + 3} textAnchor="end" fontSize={9} className="font-mono" fill="rgba(232,230,224,0.3)">
+              <text x={gutter - 6} y={y(t) + 3} textAnchor="end" fontSize={10} className="font-mono" fill="rgba(232,230,224,0.45)">
                 {leftLabels.length ? "" : t.toFixed(1)}
               </text>
             </g>
           ))}
           {!small && (
-            <text x={gutter} y={top - 6} fontSize={9} className="font-mono" fill="rgba(232,230,224,0.35)">
+            <text x={gutter} y={top - 6} fontSize={10.5} className="font-mono" fill="rgba(232,230,224,0.5)">
               ↑ closer in meaning
             </text>
           )}
           {journey.years.map((yr, i) =>
             small && i % 2 === 1 ? null : (
-              <text key={yr} x={x(i)} y={H - 8} textAnchor="middle" fontSize={10} className="font-mono" fill={i === focusYear ? "#e8e6e0" : "rgba(232,230,224,0.4)"}>
+              <text key={yr} x={x(i)} y={H - 8} textAnchor="middle" fontSize={small ? 10 : 11.5} className="font-mono" fill={i === focusYear ? "#e8e6e0" : "rgba(232,230,224,0.5)"}>
                 {small ? `’${String(yr).slice(2)}` : yr}
               </text>
             ),
@@ -164,14 +164,14 @@ export function Currents({ journey, yearIndex, onYear }: Props) {
                 d={gen(s.sims) ?? ""}
                 fill="none"
                 stroke={ROLE_INK[s.role]}
-                strokeWidth={hot === s.w ? 3 : 2}
+                strokeWidth={hot === s.w ? 3.5 : small ? 2 : 2.25}
                 strokeOpacity={dim ? 0.15 : s.role === "stayed" ? 0.6 : 0.9}
                 strokeLinejoin="round"
               />
             );
           })}
           {series.map((s) => (
-            <circle key={s.w} cx={x(focusYear)} cy={y(s.sims[focusYear])} r={4} fill={ROLE_INK[s.role]} stroke="#07080c" strokeWidth={2} opacity={hot !== null && hot !== s.w ? 0.2 : 1} />
+            <circle key={s.w} cx={x(focusYear)} cy={y(s.sims[focusYear])} r={small ? 4 : 4.5} fill={ROLE_INK[s.role]} stroke="#07080c" strokeWidth={2} opacity={hot !== null && hot !== s.w ? 0.2 : 1} />
           ))}
         </svg>
         {leftLabels.map((d) => label(d, "l"))}

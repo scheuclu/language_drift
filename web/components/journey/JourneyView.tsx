@@ -74,13 +74,42 @@ function Verdict({ j }: { j: Journey }) {
   );
 }
 
+// A section with its title in a left rail on wide screens, so the chart gets
+// the room and the page gets a rhythm other than heading-paragraph-chart.
+function Section({ n, name, title, lede, children }: { n: string; name: string; title: string; lede: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="mt-20 sm:mt-28 lg:mt-36">
+      <div className="eyebrow mb-8 sm:mb-10">
+        <b>{n}</b>
+        {name}
+      </div>
+      <div className="grid lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] gap-x-14 xl:gap-x-20 gap-y-8">
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          <h2 className="font-display text-4xl sm:text-5xl xl:text-6xl leading-[1.02]">{title}</h2>
+          <p className="mt-4 text-foreground/65 leading-relaxed max-w-xl">{lede}</p>
+        </div>
+        <div className="min-w-0">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+function Stat({ big, small }: { big: string; small: string }) {
+  return (
+    <div className="lg:border-l lg:border-white/10 lg:pl-6 lg:min-w-[13rem]">
+      <div className="font-display text-4xl sm:text-5xl leading-none tabular-nums">{big}</div>
+      <div className="mt-2 font-mono text-[11px] leading-snug text-foreground/60 max-w-[13rem]">{small}</div>
+    </div>
+  );
+}
+
 function Frequency({ j, yearIndex, onYear }: { j: Journey; yearIndex: number; onYear: (i: number) => void }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(...j.counts, 1);
   const f = hover ?? yearIndex;
   return (
     <div>
-      <div className="flex items-end gap-[3px] h-28" onMouseLeave={() => setHover(null)}>
+      <div className="flex items-end gap-[3px] sm:gap-1 h-36 md:h-56" onMouseLeave={() => setHover(null)}>
         {j.counts.map((c, i) => (
           <button
             key={i}
@@ -120,8 +149,10 @@ export function JourneyView({ word }: { word: string }) {
     buildJourney(word).then((j) => {
       if (!live) return;
       setState({ word, j });
-      setYearIndex(0);
-      setPlaying(!!j);
+      // With reduced motion, skip the autoplay and show where the word ended up.
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setYearIndex(still && j ? j.years.length - 1 : 0);
+      setPlaying(!!j && !still);
     });
     return () => {
       live = false;
@@ -187,71 +218,122 @@ export function JourneyView({ word }: { word: string }) {
   const atEnd = yearIndex >= ny - 1;
   const meanPm = j.pm.reduce((a, b) => a + b, 0) / ny;
 
+  const since = span > 1 ? `${j.years[0]}–${String(j.years[span - 1]).slice(2)}` : `${j.years[0]}`;
+  const lastPm = j.pm[ny - 1];
+  const neighbours = j.landmarks.filter((l) => l.role !== "stayed").map((l) => l.w);
+  const setYear = (i: number) => {
+    setPlaying(false);
+    setYearIndex(i);
+  };
+  const transport = atEnd ? "replay" : playing ? "pause" : "play";
+
   return (
-    <main className="flex-1 pt-20 sm:pt-24 pb-24">
-      <div className="max-w-6xl mx-auto px-5 sm:px-8">
-        <div className="flex items-center justify-between gap-4 mb-10 sm:mb-14">
+    <main className="flex-1 pt-20 sm:pt-24 pb-24 sm:pb-32">
+      <div className="page">
+        <div className="flex items-center justify-between gap-4 mb-10 sm:mb-16">
           <Link href="/" className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted hover:text-foreground transition-colors shrink-0">
             ← all words
           </Link>
-          <div className="w-full max-w-[260px]">
+          <div className="w-full max-w-[280px]">
             <WordSearch size="sm" placeholder="another word" />
           </div>
         </div>
 
         {/* verdict */}
-        <motion.header key={j.word} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
-          <span className="kicker">
-            <span className="kicker-dot" />
-            {kicker}
-          </span>
-          <h1 className="font-display text-[clamp(64px,13vw,168px)] leading-[0.9] tracking-[-0.02em] mt-5 break-words">
-            {j.word}
-          </h1>
-          <p className="mt-6 text-lg sm:text-2xl leading-relaxed text-foreground/70 max-w-3xl">
-            {j.arrived && <>It was barely in use before {j.arrived}. </>}
-            {j.faded && <>It all but vanished after {j.faded}. </>}
-            <Verdict j={j} />
-          </p>
-          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2 font-mono text-xs text-foreground/60">
-            <span>
-              <span className="text-foreground">
-                {ratio >= 1.5 ? `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}× more common` : ratio <= 0.67 ? `${(1 / ratio).toFixed(1)}× rarer` : "about as common"}
-              </span>{" "}
-              than in {span > 1 ? `${j.years[0]}–${String(j.years[span - 1]).slice(2)}` : j.years[0]}
+        <motion.header
+          key={j.word}
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7 }}
+          className="grid lg:grid-cols-[minmax(0,1fr)_auto] gap-x-16 gap-y-10 lg:items-end"
+        >
+          <div className="min-w-0">
+            <span className="kicker">
+              <span className="kicker-dot" />
+              {kicker}
             </span>
-            <span>
-              <span className="text-foreground">{fmtCount(j.counts[ny - 1])}</span> uses in {j.years[ny - 1]}
-            </span>
+            <h1 className="font-display text-[clamp(72px,17vw,232px)] leading-[0.86] tracking-[-0.025em] mt-5 break-words">
+              {j.word}
+            </h1>
+            <p className="mt-7 sm:mt-9 font-display text-[clamp(26px,3.3vw,46px)] leading-[1.18] text-foreground/70 max-w-[22em]">
+              {j.arrived && <>It was barely in use before {j.arrived}. </>}
+              {j.faded && <>It all but vanished after {j.faded}. </>}
+              <Verdict j={j} />
+            </p>
+          </div>
+          <div className="grid grid-cols-3 lg:grid-cols-1 gap-x-5 gap-y-7 lg:pb-2">
+            <Stat
+              big={ratio >= 1.5 ? `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}×` : ratio <= 0.67 ? `${(1 / ratio).toFixed(1)}×` : "≈ 1×"}
+              small={ratio >= 1.5 ? `more common than in ${since}` : ratio <= 0.67 ? `rarer than in ${since}` : `about as common as in ${since}`}
+            />
+            <Stat big={fmtCount(j.counts[ny - 1])} small={`uses in ${j.years[ny - 1]}`} />
+            <Stat big={lastPm < 10 ? lastPm.toFixed(1) : String(Math.round(lastPm))} small="per million words" />
           </div>
         </motion.header>
 
-        {/* the path */}
-        <section className="mt-10 sm:mt-14 rounded-3xl border border-white/[0.07] bg-black/30 px-4 sm:px-8 pt-6 pb-5">
+        {/* the path: the centrepiece */}
+        <section className="stage mt-12 sm:mt-16 px-4 sm:px-8 lg:px-10 pt-5 sm:pt-7 pb-5 sm:pb-7" aria-label="The path">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 mb-2">
+            <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-foreground/55">
+              <span className="text-accent mr-3">01</span>the path
+            </div>
+            <p className="font-mono text-[11px] text-foreground/50 leading-relaxed">
+              The neighbours stay put; the word moves.
+              <span className="hidden sm:inline"> Lines join it to its three closest that year.</span>
+            </p>
+          </div>
           <Constellation journey={j} yearIndex={yearIndex} />
-          <div className="mt-4 flex items-center gap-3 sm:gap-4">
+          <div className="mt-5 sm:mt-6 pt-5 border-t border-white/[0.07] grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 sm:gap-x-6">
             <button
               onClick={() => {
                 if (atEnd) setYearIndex(0);
                 setPlaying(atEnd ? true : !playing);
               }}
-              className="font-mono text-xs uppercase tracking-wider text-foreground/80 hover:text-accent transition-colors w-14 text-left shrink-0"
+              aria-label={transport}
+              title={transport}
+              className="btn-transport"
             >
-              {atEnd ? "replay" : playing ? "pause" : "play"}
+              {transport === "pause" ? (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+                  <rect x="2" y="1" width="3.5" height="12" rx="1" />
+                  <rect x="8.5" y="1" width="3.5" height="12" rx="1" />
+                </svg>
+              ) : transport === "play" ? (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+                  <path d="M3 1.2v11.6a.6.6 0 0 0 .9.5l9-5.8a.6.6 0 0 0 0-1L3.9.7a.6.6 0 0 0-.9.5Z" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1" />
+                  <path d="M2.5 2v3h3" />
+                </svg>
+              )}
             </button>
-            <input
-              type="range"
-              min={0}
-              max={ny - 1}
-              step={1}
-              value={yearIndex}
-              aria-label="Year"
-              onChange={(e) => {
-                setPlaying(false);
-                setYearIndex(parseInt(e.target.value, 10));
-              }}
-              className="flex-1 year-slider"
-            />
+            <div className="min-w-0">
+              <input
+                type="range"
+                min={0}
+                max={ny - 1}
+                step={1}
+                value={yearIndex}
+                aria-label="Year"
+                aria-valuetext={String(j.years[yearIndex])}
+                onChange={(e) => setYear(parseInt(e.target.value, 10))}
+                className="w-full block year-slider"
+              />
+              {/* mouse shortcut only; the slider above is the keyboard control */}
+              <div className="year-ticks mt-2 font-mono text-[10px] sm:text-[11px] tabular-nums" aria-hidden>
+                {j.years.map((yr, i) => (
+                  <span key={yr} onClick={() => setYear(i)} className={i === yearIndex ? "text-foreground" : "text-foreground/45 hover:text-foreground/80"}>
+                    <i className="block w-px h-1.5" style={{ background: j.kind === "flip" && i === j.split ? "#f4b860" : "currentColor" }} />
+                    <span className={ny > 7 && i % 2 === 1 ? "hidden md:inline" : ""}>
+                      <span className="md:hidden">’{String(yr).slice(2)}</span>
+                      <span className="hidden md:inline">{yr}</span>
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
             <AnimatePresence mode="popLayout">
               <motion.span
                 key={yearIndex}
@@ -259,78 +341,102 @@ export function JourneyView({ word }: { word: string }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18 }}
-                className="font-display text-3xl tabular-nums w-16 text-right shrink-0"
+                className="font-display text-4xl sm:text-6xl leading-none tabular-nums w-[4.5rem] sm:w-32 text-right shrink-0"
               >
                 {j.years[yearIndex]}
               </motion.span>
             </AnimatePresence>
           </div>
-          <p className="mt-3 font-mono text-[11px] text-muted leading-relaxed">
-            The neighbours stay put; the word moves. Lines connect it to the three words it sat closest to that year.
-            {j.rare.some(Boolean) && " Hollow dots are years when it was too rare to place reliably."}
-          </p>
+          {j.rare.some(Boolean) && (
+            <p className="mt-4 font-mono text-[11px] text-foreground/50 leading-relaxed">
+              Hollow dots are years when it was too rare to place reliably.
+            </p>
+          )}
         </section>
 
         {/* the company it kept */}
-        <section className="mt-16 sm:mt-24">
-          <h2 className="font-display text-3xl sm:text-5xl">The company it kept</h2>
-          <p className="mt-3 text-foreground/60 max-w-2xl">
-            {j.kind === "steady"
+        <Section
+          n="02"
+          name="the company it kept"
+          title={j.kind === "steady" ? "Same company, every year" : "Where the lines cross"}
+          lede={
+            j.kind === "steady"
               ? "How close it sat to its nearest neighbours each year. Flat lines mean nothing changed."
-              : "How close it sat to each neighbour, year by year. Where the lines cross is where the meaning changed hands."}
-          </p>
-          <div className="mt-8">
-            <Currents journey={j} yearIndex={yearIndex} onYear={(i) => { setPlaying(false); setYearIndex(i); }} />
-          </div>
-        </section>
+              : "How close it sat to each neighbour, year by year. Where the lines cross is where the meaning changed hands."
+          }
+        >
+          <Currents journey={j} yearIndex={yearIndex} onYear={setYear} />
+        </Section>
 
         {/* evidence */}
-        <section className="mt-16 sm:mt-24 grid md:grid-cols-2 gap-12 md:gap-16">
-          <div>
-            <h3 className="font-display text-2xl sm:text-3xl">Its fingerprint</h3>
-            <p className="mt-2 mb-6 text-sm text-foreground/60 max-w-sm">
-              Each square compares the word with itself in two different years. One even field means one meaning. Two
-              bright blocks mean two, and the seam between them is the year it changed.
-            </p>
-            <Fingerprint journey={j} yearIndex={yearIndex} />
+        <Section
+          n="03"
+          name="the evidence"
+          title="How sure is this?"
+          lede={
+            j.faint ? (
+              <>
+                <span className="text-foreground">Read this one as a sketch.</span> At about{" "}
+                {meanPm < 1 ? meanPm.toFixed(1) : Math.round(meanPm)} uses per million words, a word’s position wobbles
+                by {noiseFloor(meanPm).toFixed(2)} from one year to the next through sampling alone.
+              </>
+            ) : (
+              <>
+                At this frequency a word’s position wobbles by about {noiseFloor(meanPm).toFixed(2)} a year through
+                sampling alone, so movements larger than that are real.
+              </>
+            )
+          }
+        >
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6">
+            <div className="panel p-6 sm:p-8">
+              <h3 className="font-display text-2xl sm:text-3xl">Its fingerprint</h3>
+              <p className="mt-2 mb-6 text-sm text-foreground/60 leading-relaxed">
+                Each square compares the word with itself in two different years. One even field means one meaning. Two
+                bright blocks mean two, and the seam between them is the year it changed.
+              </p>
+              <Fingerprint journey={j} yearIndex={yearIndex} />
+            </div>
+            <div className="panel p-6 sm:p-8 flex flex-col">
+              <h3 className="font-display text-2xl sm:text-3xl">How often it was used</h3>
+              <p className="mt-2 mb-6 text-sm text-foreground/60 leading-relaxed">
+                Uses per year in roughly a billion words of web text.
+              </p>
+              <div className="mt-auto">
+                <Frequency j={j} yearIndex={yearIndex} onYear={setYear} />
+              </div>
+            </div>
           </div>
-          <div>
-            <h3 className="font-display text-2xl sm:text-3xl">How often it was used</h3>
-            <p className="mt-2 mb-6 text-sm text-foreground/60 max-w-sm">
-              Uses per year in roughly a billion words of web text.
-            </p>
-            <Frequency j={j} yearIndex={yearIndex} onYear={(i) => { setPlaying(false); setYearIndex(i); }} />
-            <p className="mt-6 text-sm text-foreground/60 max-w-sm leading-relaxed">
-              {j.faint ? (
-                <>
-                  <span className="text-foreground">Read this one as a sketch.</span> At about{" "}
-                  {meanPm < 1 ? meanPm.toFixed(1) : Math.round(meanPm)} uses per million words, a word’s position
-                  wobbles by {noiseFloor(meanPm).toFixed(2)} from one year to the next through sampling alone.
-                </>
-              ) : (
-                <>
-                  At this frequency a word’s position wobbles by about {noiseFloor(meanPm).toFixed(2)} a year through
-                  sampling alone, so movements larger than that are real.
-                </>
-              )}
-            </p>
-          </div>
-        </section>
+        </Section>
 
         {/* onward */}
-        <section className="mt-16 sm:mt-24">
-          <div className="hairline mb-10" />
-          <h3 className="font-mono text-[11px] uppercase tracking-[0.22em] text-accent mb-5">keep following</h3>
-          <div className="flex flex-wrap gap-2">
-            {[...j.landmarks.filter((l) => l.role !== "stayed").map((l) => l.w), ...more].slice(0, 18).map((w) => (
-              <Link
-                key={w}
-                href={`/w/${encodeURIComponent(w)}`}
-                className="px-3.5 py-1.5 rounded-full border border-white/10 font-display text-xl text-foreground/75 hover:text-foreground hover:border-accent/50 transition-colors"
-              >
-                {w}
-              </Link>
-            ))}
+        <section className="mt-20 sm:mt-28 lg:mt-36">
+          <div className="eyebrow mb-8 sm:mb-10">
+            <b>04</b>
+            keep following
+          </div>
+          <div className="grid lg:grid-cols-2 gap-x-14 xl:gap-x-20 gap-y-10">
+            {[
+              { label: "its neighbours, old and new", ws: neighbours.slice(0, 12) },
+              { label: "other words that moved", ws: more.slice(0, neighbours.length ? 10 : 14) },
+            ]
+              .filter((g) => g.ws.length > 0)
+              .map((g) => (
+                <div key={g.label}>
+                  <h3 className="font-mono text-[11px] uppercase tracking-[0.2em] text-foreground/50 mb-4">{g.label}</h3>
+                  <div className="flex flex-wrap gap-x-5 sm:gap-x-7 gap-y-1 font-display text-3xl sm:text-4xl xl:text-5xl leading-tight">
+                    {g.ws.map((w) => (
+                      <Link
+                        key={w}
+                        href={`/w/${encodeURIComponent(w)}`}
+                        className="text-foreground/55 hover:text-accent transition-colors"
+                      >
+                        {w}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
           </div>
         </section>
       </div>
