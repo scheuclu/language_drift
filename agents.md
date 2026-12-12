@@ -69,14 +69,10 @@ directly (no Procrustes step).
 ### Stage 4: Web app + data hosting
 
 The interactive site is a **Next.js app in `web/`**:
-- **Landing**: Scrollytelling experience featuring "Drift Stories" (curated shifts like *crypto*, *distancing*, *ai-slop*).
-- **`/explore`**: 3D Constellation view showing a word's nearest neighbors as they turn over year-by-year.
+- **Landing**: word search, an animated showcase of flips, and the "what flipped, and when" feed (from `web/lib/feed.json`), tagged world / machine prose / spam.
+- **`/w/[word]`**: a word's journey. Its path through fixed neighbour landmarks, similarity to each neighbour by year, a 12×12 self-similarity fingerprint, frequency, and a stated noise level. Computed client-side in `web/lib/journey.ts` from range-fetched vectors.
 - **`/space`**: 2D UMAP "galaxy" of 50K+ words. Features interactive colour axes (semantic poles) and movement heatmaps.
-- **`/llm`**: Ridgeline plot of the entire language's frequency distribution "tearing open" after 2022.
-- **`/arith`**: Word vector arithmetic (e.g., *king - man + woman = queen* across time).
-- **`/ternary`**: Triangle plot comparing a word's relative similarity to three anchors.
-- **`/gallery`**: Rankings of the most drifted words by frequency tier.
-- **`/w/[word]`**: Individual word dossier pages.
+- **`/arith`**: Word vector arithmetic (e.g., *king - man + woman = queen*).
 
 **Data hosting**: `scripts/precompute_*.py` emit per-word shards; `scripts/pack_web_data.py` packs them into binary blobs (`vecs.bin`, `neighbors.bin`, `space.bin`); everything is uploaded to **Vercel Blob** under `data/vN/` — NOT committed to git.
 
@@ -125,6 +121,7 @@ language_drift/
     precompute_tsne.py           # Compute UMAP coordinates for `/space`
     precompute_llm.py            # Emit frequency distribution data for `/llm`
     pack_web_data.py             # Pack shards -> binary blobs (`vecs.bin`, etc.)
+    precompute_feed.py           # Changepoint-scored flips + noise table -> web/lib/feed.json
     run_regen_500.sh             # Master script running all precomputes + pack
     upload_v4.sh                 # Script to upload packed data to Vercel Blob
 
