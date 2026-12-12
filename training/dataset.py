@@ -39,11 +39,23 @@ class GPUSkipGramSampler:
         keep_prob = np.minimum(keep_prob, 1.0)
         keep_prob[0] = 0.0
 
+        # Subsample in chunks. One pass over a multi-billion-token array would
+        # allocate two float64 temporaries of that length (tens of GB). A
+        # RandomState stream is the same whether drawn at once or in pieces,
+        # so the kept tokens are identical to the unchunked version.
         rng = np.random.RandomState(seed)
-        keep_mask = rng.random(len(token_ids)) < keep_prob[token_ids]
-        subsampled = token_ids[keep_mask]
-
-        self.tokens = torch.from_numpy(subsampled.astype(np.int64)).to(device)
+        chunk = 50_000_000
+        kept: list[np.ndarray] = []
+        for start in range(0, len(token_ids), chunk):
+            part = np.asarray(token_ids[start:start + chunk])
+            kept.append(part[rng.random(len(part)) < keep_prob[part]])
+        n_kept = sum(len(k) for k in kept)
+        self.tokens = torch.empty(n_kept, dtype=torch.int64, device=device)
+        pos = 0
+        for k in kept:
+            self.tokens[pos:pos + len(k)] = torch.from_numpy(k.astype(np.int64)).to(device)
+            pos += len(k)
+        del kept
 
         noise = np.power(freq_array, 0.75)
         noise[0] = 0.0
