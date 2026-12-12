@@ -32,17 +32,19 @@ def build_shared_vocab(
     say in which years a word's vector means anything.
     """
     years = years or YEARS
-    year_freqs = load_year_freqs(freq_dir, years)
-
     year_presence: Counter[str] = Counter()
     total_freq: Counter[str] = Counter()
 
-    for freqs in year_freqs.values():
+    # One year in memory at a time: at 3B tokens a year's raw counts are a
+    # multi-GB dict, and twelve of them at once do not fit a 50 GB pod.
+    for year in years:
+        freqs = load_year_freqs(freq_dir, [year])[year]
         min_count = MIN_WORD_PM * sum(freqs.values()) / 1e6
         for word, count in freqs.items():
             if count >= min_count:
                 year_presence[word] += 1
                 total_freq[word] += count
+        del freqs
 
     candidates = [w for w, n in year_presence.items() if n >= MIN_YEARS_FOR_VOCAB]
     candidates.sort(key=lambda w: (-total_freq[w], w))  # ties broken by spelling: deterministic
@@ -62,14 +64,15 @@ def save_year_counts(vocab: dict[str, int], freq_dir: Path, out_path: Path,
     not in use, and its vector for that year is just its warm start.
     """
     years = years or YEARS
-    year_freqs = load_year_freqs(freq_dir, years)
     counts = np.zeros((len(vocab), len(years)), dtype=np.int64)
+    totals = np.zeros(len(years), dtype=np.int64)
     for j, year in enumerate(years):
-        freqs = year_freqs[year]
+        freqs = load_year_freqs(freq_dir, [year])[year]
+        totals[j] = sum(freqs.values())
         for word, i in vocab.items():
             if i:
                 counts[i, j] = freqs.get(word, 0)
-    totals = np.array([sum(year_freqs[y].values()) for y in years], dtype=np.int64)
+        del freqs
     out_path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(out_path, counts=counts, totals=totals, years=np.array(years))
     return counts
