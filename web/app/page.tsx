@@ -17,12 +17,17 @@ const HERO_ITEM: Variants = {
   show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.9, ease: "easeOut" } },
 };
 
-type Tag = "world" | "prose" | "spam";
+type Tag = "world" | "new" | "prose" | "spam";
 const TABS: { id: Tag; label: string; note: string }[] = [
   {
     id: "world",
     label: "the world",
     note: "Events, products and people that took a word somewhere new.",
+  },
+  {
+    id: "new",
+    label: "new words",
+    note: "Words that were not in use before that year and stayed. Each is shown with the company it arrived in.",
   },
   {
     id: "prose",
@@ -37,7 +42,10 @@ const TABS: { id: Tag; label: string; note: string }[] = [
 ];
 
 const COUNTS = Object.fromEntries(
-  TABS.map((t) => [t.id, feed.years.reduce((n, y) => n + y.words.filter((w) => w.t === t.id).length, 0)]),
+  TABS.map((t) => [
+    t.id,
+    feed.years.reduce((n, y) => n + (t.id === "new" ? y.arrivals.length : y.words.filter((w) => w.t === t.id).length), 0),
+  ]),
 ) as Record<Tag, number>;
 
 export default function LandingPage() {
@@ -114,7 +122,10 @@ export default function LandingPage() {
 
         <div className="mt-8">
           {feed.years.map((y) => {
-            const items = y.words.filter((w) => w.t === tab);
+            const items: { w: string; from: string[]; to: string[] }[] =
+              tab === "new"
+                ? y.arrivals.map((a) => ({ w: a.w, from: [], to: a.to }))
+                : y.words.filter((w) => w.t === tab);
             if (!items.length) return null;
             return (
               <div key={y.year} className="grid md:grid-cols-[170px_1fr] gap-x-8 gap-y-4 py-9 border-t border-white/[0.07]">
@@ -135,11 +146,15 @@ export default function LandingPage() {
                         </span>
                       </div>
                       <div className="mt-1.5 font-mono text-[11.5px] leading-relaxed text-foreground/55">
-                        <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style={{ background: ROLE_INK.left }} />
-                        {w.from.slice(0, 2).join(", ")}
-                        <span className="mx-1.5 text-foreground/30">→</span>
+                        {w.from.length > 0 && (
+                          <>
+                            <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style={{ background: ROLE_INK.left }} />
+                            {w.from.slice(0, 2).join(", ")}
+                            <span className="mx-1.5 text-foreground/30">→</span>
+                          </>
+                        )}
                         <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style={{ background: ROLE_INK.joined }} />
-                        <span className="text-foreground/80">{w.to.slice(0, 2).join(", ")}</span>
+                        <span className="text-foreground/80">{w.to.slice(0, w.from.length ? 2 : 3).join(", ")}</span>
                       </div>
                     </Link>
                   ))}
