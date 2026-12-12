@@ -18,7 +18,7 @@ export function Fingerprint({ journey, yearIndex }: { journey: Journey; yearInde
   return (
     <div>
       <div
-        className="grid gap-[2px] w-full max-w-[340px]"
+        className="grid gap-[2px] w-full max-w-[420px]"
         style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
         onMouseLeave={() => setHover(null)}
       >
@@ -41,7 +41,7 @@ export function Fingerprint({ journey, yearIndex }: { journey: Journey; yearInde
           )),
         )}
       </div>
-      <div className="flex justify-between max-w-[340px] mt-1.5 font-mono text-[10px] text-muted">
+      <div className="flex justify-between max-w-[420px] mt-1.5 font-mono text-[10px] text-muted">
         <span>{yy(journey.years[0])}</span>
         <span>{yy(journey.years[n - 1])}</span>
       </div>
