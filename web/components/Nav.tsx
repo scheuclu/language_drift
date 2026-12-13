@@ -12,6 +12,8 @@ const LINKS = [
 
 export function Nav() {
   const pathname = usePathname();
+  // The reel is a full-screen sequence with its own controls.
+  if (pathname === "/reel" || pathname.startsWith("/reel/")) return null;
   return (
     <nav className="fixed top-0 inset-x-0 z-50 backdrop-blur-md bg-background/40">
       <div className="hairline absolute bottom-0 inset-x-0" />
