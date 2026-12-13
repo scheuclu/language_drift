@@ -47,6 +47,11 @@ uv run streamlit run app.py          # FineWeb sample browser
 uv run python scripts/precompute_feed.py [--data web/public/data/packed]
 uv run python scripts/precompute_insights.py [--data web/public/data/packed]   # web/lib/insights.json
 
+# Rebuild the /when page data and its measured accuracy (small, committed: web/lib/when.json).
+# --fetch streams 500 FineWeb pages per year into DIR as a test set; run it once:
+uv run python scripts/precompute_when.py --fetch --pages DIR
+uv run python scripts/precompute_when.py --pages DIR [--data web/public/data/packed]
+
 # Upload packed artifacts to Vercel Blob:
 ./scripts/upload_v4.sh [version_tag]
 ```

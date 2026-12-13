@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "words" },
   { href: "/findings", label: "findings" },
+  { href: "/when", label: "when" },
   { href: "/space", label: "map" },
   { href: "/arith", label: "arith" },
 ];
@@ -33,7 +34,7 @@ export function Nav() {
               <li key={l.href}>
                 <Link
                   href={l.href}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-full transition-colors font-mono text-xs uppercase tracking-wider ${
+                  className={`px-1.5 sm:px-3 py-1.5 rounded-full transition-colors font-mono text-xs uppercase tracking-wider ${
                     active
                       ? "text-foreground bg-white/[0.06]"
                       : "text-muted hover:text-foreground hover:bg-white/[0.03]"
