@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "words" },
   { href: "/findings", label: "findings" },
+  { href: "/year", label: "years" },
   { href: "/space", label: "map" },
   { href: "/arith", label: "arith" },
 ];
@@ -23,7 +24,7 @@ export function Nav() {
           <span className="inline-block w-2 h-2 rounded-full bg-accent shadow-[0_0_8px_1px_rgba(244,184,96,0.7)]" />
           WordDrift
         </Link>
-        <ul className="flex items-center gap-0.5 sm:gap-2 lg:gap-3 text-sm">
+        <ul className="flex items-center gap-0 sm:gap-2 lg:gap-3 text-sm">
           {LINKS.map((l) => {
             const active =
               l.href === "/"
@@ -33,7 +34,7 @@ export function Nav() {
               <li key={l.href}>
                 <Link
                   href={l.href}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-full transition-colors font-mono text-xs uppercase tracking-wider ${
+                  className={`px-1.5 sm:px-3 py-1.5 rounded-full transition-colors font-mono text-[11px] sm:text-xs uppercase tracking-normal sm:tracking-wider ${
                     active
                       ? "text-foreground bg-white/[0.06]"
                       : "text-muted hover:text-foreground hover:bg-white/[0.03]"

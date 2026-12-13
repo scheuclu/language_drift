@@ -68,7 +68,13 @@ export function Series({ years, pm, height = 120, mark, labelPeak, labelEnd, tit
           {markI >= 0 && (
             <>
               <line x1={x(markI)} x2={x(markI)} y1={padT - 6} y2={y(0)} stroke="rgba(232,230,224,0.28)" strokeDasharray="2 4" />
-              <text x={x(markI) - 6} y={padT + 4} textAnchor="end" className="fill-foreground/55 font-mono" fontSize={11}>
+              <text
+                x={x(markI) + (markI < 3 ? 6 : -6)}
+                y={padT + 4}
+                textAnchor={markI < 3 ? "start" : "end"}
+                className="fill-foreground/55 font-mono"
+                fontSize={11}
+              >
                 {mark!.label}
               </text>
             </>

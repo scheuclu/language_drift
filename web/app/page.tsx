@@ -180,9 +180,13 @@ export default function LandingPage() {
                 className="scroll-mt-20 grid lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)] gap-x-10 gap-y-5 py-10 sm:py-14 border-t border-white/[0.07]"
               >
                 <div className="flex lg:block items-baseline justify-between gap-4 lg:sticky lg:top-24 lg:self-start">
-                  <div className="font-display text-7xl sm:text-8xl xl:text-[124px] leading-[0.85] text-foreground/30 tabular-nums tracking-[-0.02em]">
+                  <Link
+                    href={`/year/${y.year}`}
+                    title={`Everything about ${y.year}`}
+                    className="block font-display text-7xl sm:text-8xl xl:text-[124px] leading-[0.85] text-foreground/30 hover:text-accent transition-colors tabular-nums tracking-[-0.02em]"
+                  >
                     {y.year}
-                  </div>
+                  </Link>
                   <div className="lg:mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-foreground/45">
                     {items.length} {tab === "new" ? (items.length === 1 ? "arrival" : "arrivals") : items.length === 1 ? "word" : "words"}
                   </div>
