@@ -134,7 +134,10 @@ export default function LandingPage() {
           </h2>
           <p className="text-foreground/65 text-base sm:text-lg leading-relaxed lg:pb-3">
             Nobody chose these. Every word was scored on one question: did it mean one thing for a run of years, then
-            another? These scored highest, grouped by the year of the change.
+            another? These scored highest, grouped by the year of the change.{" "}
+            <Link href="/findings" className="text-accent hover:underline underline-offset-4 whitespace-nowrap">
+              What they did together →
+            </Link>
           </p>
         </div>
 

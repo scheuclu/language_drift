@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const words = [...new Set(feed.years.flatMap((y) => y.words.map((w) => w.w)))];
   return [
     { url: `${base}/`, lastModified, changeFrequency: "monthly", priority: 1 },
+    { url: `${base}/findings`, lastModified, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/space`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/arith`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     ...words.map((w) => ({
