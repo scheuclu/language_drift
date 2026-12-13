@@ -118,6 +118,12 @@ export default function LandingPage() {
           </motion.p>
           <motion.div variants={HERO_ITEM} className="mt-8 max-w-xl lg:max-w-2xl mx-auto relative z-20">
             <WordSearch />
+            <p className="mt-4 font-mono text-xs sm:text-[13px] text-foreground/55">
+              Today’s puzzle:{" "}
+              <Link href="/play" className="text-accent hover:underline underline-offset-4">
+                which word changed company? →
+              </Link>
+            </p>
           </motion.div>
           <motion.div variants={HERO_ITEM} className="mt-10 sm:mt-12">
             <FlipShowcase />
