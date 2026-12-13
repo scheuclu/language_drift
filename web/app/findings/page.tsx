@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import insights from "@/lib/insights.json";
+import pairs from "@/lib/pairs.json";
 import { ROLE_INK } from "@/lib/journey";
 import { Series } from "@/components/findings/Series";
 
@@ -240,6 +241,27 @@ export default function FindingsPage() {
           before the word moves. These candidates were picked by hand; each stayed above 0.75 similarity between its
           2014–16 and 2023–25 positions.
         </p>
+      </section>
+
+      {/* onward: pairs */}
+      <section className="page mt-28 sm:mt-40">
+        <Link href="/pair" className="panel block p-6 sm:p-10 group">
+          <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-foreground/55">
+            <span className="text-accent mr-3">next</span>pairs
+          </div>
+          <div className="mt-4 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] gap-x-16 gap-y-4 lg:items-end">
+            <h2 className="font-display text-[clamp(32px,5vw,72px)] leading-[0.98] tracking-[-0.015em] group-hover:text-accent transition-colors">
+              And what two words did <em className="text-gold-violet">to each other.</em>
+            </h2>
+            <p className="text-foreground/65 text-base sm:text-lg leading-relaxed">
+              {pairs.switched
+                .slice(0, 3)
+                .map((x) => `${x.w} left ${x.from} for ${x.to}`)
+                .join("; ")}
+              . Compare any two words, year by year →
+            </p>
+          </div>
+        </Link>
       </section>
     </main>
   );

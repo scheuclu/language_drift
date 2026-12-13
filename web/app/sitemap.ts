@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${base}/`, lastModified, changeFrequency: "monthly", priority: 1 },
     { url: `${base}/findings`, lastModified, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${base}/pair`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/space`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/arith`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     ...words.map((w) => ({

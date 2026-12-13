@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useWidth } from "@/components/journey/useSize";
 
-const INK = "#f4b860";
+const GOLD = "#f4b860";
 const fmt = (v: number) => (v >= 100 ? Math.round(v).toLocaleString("en-US") : v >= 10 ? v.toFixed(0) : v.toFixed(1));
 
 type Props = {
@@ -17,12 +17,15 @@ type Props = {
   labelPeak?: boolean;
   /** Label the last point with its value. */
   labelEnd?: boolean;
+  /** Line colour; gold by default. */
+  ink?: string;
   /** Read out for screen readers. */
   title: string;
 };
 
 /** One series of uses per million, 2014–2025, on a zero-based axis. */
-export function Series({ years, pm, height = 120, mark, labelPeak, labelEnd, title }: Props) {
+export function Series({ years, pm, height = 120, mark, labelPeak, labelEnd, ink, title }: Props) {
+  const INK = ink ?? GOLD;
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const padL = 6;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { buildJourney, noiseFloor, ROLE_INK, type Journey } from "@/lib/journey";
 import feed from "@/lib/feed.json";
+import { pairHref } from "@/lib/pair";
 import { WordSearch } from "@/components/WordSearch";
 import { Constellation } from "./Constellation";
 import { Currents } from "./Currents";
@@ -438,6 +439,16 @@ export function JourneyView({ word }: { word: string }) {
                 </div>
               ))}
           </div>
+          {neighbours.length > 0 && (
+            <div className="mt-10 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-mono text-xs">
+              <span className="text-foreground/45 uppercase tracking-[0.18em] text-[10px]">compare {j.word} with</span>
+              {neighbours.slice(0, 8).map((w) => (
+                <Link key={w} href={pairHref(j.word, w)} className="text-foreground/70 hover:text-accent transition-colors">
+                  {w} →
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </main>

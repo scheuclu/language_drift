@@ -47,6 +47,10 @@ uv run streamlit run app.py          # FineWeb sample browser
 uv run python scripts/precompute_feed.py [--data web/public/data/packed]
 uv run python scripts/precompute_insights.py [--data web/public/data/packed]   # web/lib/insights.json
 
+# Rebuild the pairs gallery (small, committed: web/lib/pairs.json). Its genre
+# seeds and SKIP_* lists are hand-written; re-read the lists after a retrain:
+uv run python scripts/precompute_pairs.py [--data web/public/data/packed] [--show N] [--why WORD ...]
+
 # Upload packed artifacts to Vercel Blob:
 ./scripts/upload_v4.sh [version_tag]
 ```
