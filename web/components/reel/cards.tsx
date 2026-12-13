@@ -217,7 +217,7 @@ function SpikeCard({ f, head, still }: { f: Flip; head: Head; still: boolean }) 
           as in {f.year - 1}
         </span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full h-auto block" role="img" aria-label={`${f.w}: ${fmt(f.pm[k - 1])} uses per million words in ${f.year - 1}, ${fmt(f.pm[k])} in ${f.year}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full block" style={{ maxHeight: "34svh" }} preserveAspectRatio="xMinYMid meet" role="img" aria-label={`${f.w}: ${fmt(f.pm[k - 1])} uses per million words in ${f.year - 1}, ${fmt(f.pm[k])} in ${f.year}`}>
         <line x1={6} x2={W - 6} y1={py(0)} y2={py(0)} stroke="rgba(232,230,224,0.16)" />
         <line x1={px(k)} x2={px(k)} y1={8} y2={py(0)} stroke="rgba(232,230,224,0.28)" strokeDasharray="2 3" />
         <motion.path

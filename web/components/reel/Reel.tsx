@@ -150,10 +150,10 @@ export function Reel({ start }: { start: number }) {
       </div>
 
       {/* the card */}
-      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[720px] lg:max-w-[820px] mx-auto px-6 sm:px-8 flex items-center">
+      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[720px] lg:max-w-[820px] mx-auto px-6 sm:px-8 flex overflow-y-auto">
         <motion.div
           key={`${i}-${run}`}
-          className="w-full"
+          className="w-full my-auto py-2"
           initial={still ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3 }}
