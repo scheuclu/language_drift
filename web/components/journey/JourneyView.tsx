@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { buildJourney, noiseFloor, ROLE_INK, type Journey } from "@/lib/journey";
 import feed from "@/lib/feed.json";
+import { summarize } from "@/lib/card";
+import { Share } from "@/components/Share";
 import { WordSearch } from "@/components/WordSearch";
 import { Constellation } from "./Constellation";
 import { Currents } from "./Currents";
@@ -260,6 +262,13 @@ export function JourneyView({ word }: { word: string }) {
               {j.faded && <>It all but vanished after {j.faded}. </>}
               <Verdict j={j} />
             </p>
+            <div className="mt-7 sm:mt-8">
+              <Share
+                path={`/w/${encodeURIComponent(j.word)}`}
+                line={summarize(j).line}
+                image={`/w/${encodeURIComponent(j.word)}/opengraph-image`}
+              />
+            </div>
           </div>
           <div className="grid grid-cols-3 lg:grid-cols-1 gap-x-5 gap-y-7 lg:pb-2">
             <Stat

@@ -43,6 +43,8 @@ export type Journey = {
   // not the whole period, these say when it arrived and when it faded.
   arrived: number | null;
   faded: number | null;
+  allYears: number[]; // the whole period, including years outside the window
+  allCounts: number[];
 };
 
 const D = VECTOR_DIM;
@@ -240,6 +242,8 @@ export async function buildJourney(raw: string): Promise<Journey | null> {
     path: hero.map((_, y) => ({ x: xs[nL + y] / sx, y: ys[nL + y] / sy })),
     arrived: first > 0 ? data.y[first] : null,
     faded: last < NY - 1 ? data.y[last] : null,
+    allYears: data.y,
+    allCounts: data.f,
   };
 }
 

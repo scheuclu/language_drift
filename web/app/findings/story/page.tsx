@@ -5,17 +5,18 @@ import { Register } from "@/components/findings/story/Register";
 import { Captured } from "@/components/findings/story/Captured";
 import { Tides } from "@/components/findings/story/Tides";
 import { Scale, Unmoved } from "@/components/findings/story/Unmoved";
+import { Share } from "@/components/Share";
 import { BLUE, PINK, fmt } from "@/components/findings/story/util";
 
 const title = "Findings, in motion — WordDrift";
 const description =
   "Twelve years of the web, played back: 91 words lighting up after 2022, old words crossing over to crypto and casinos, eight waves of spam on one timeline, and the words that refused to move.";
-export const metadata: Metadata = { title, description, openGraph: { title, description }, twitter: { title, description } };
+export const metadata: Metadata = { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
 
 const YEARS = insights.years;
 const LAST = YEARS.length - 1;
 
-function Head({ n, name, children, lede }: { n: string; name: string; children: React.ReactNode; lede: React.ReactNode }) {
+function Head({ n, name, children, lede, share }: { n: string; name: string; children: React.ReactNode; lede: React.ReactNode; share: string }) {
   return (
     <>
       <div className="eyebrow">
@@ -23,7 +24,12 @@ function Head({ n, name, children, lede }: { n: string; name: string; children: 
       </div>
       <div className="mt-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] gap-x-16 gap-y-5 lg:items-end">
         <h2 className="font-display text-[clamp(38px,6vw,92px)] leading-[0.95] tracking-[-0.015em]">{children}</h2>
-        <p className="text-foreground/65 text-base sm:text-lg leading-relaxed lg:pb-2">{lede}</p>
+        <div className="lg:pb-2">
+          <p className="text-foreground/65 text-base sm:text-lg leading-relaxed">{lede}</p>
+          <div className="mt-5">
+            <Share path={`/findings/story#${name.replace(/^the /, "").replace(/ /g, "-")}`} line={share} quiet />
+          </div>
+        </div>
       </div>
     </>
   );
@@ -65,10 +71,11 @@ export default function FindingsStoryPage() {
       </section>
 
       {/* 01 the new register */}
-      <section className="page mt-24 sm:mt-32">
+      <section id="new-register" className="page mt-24 sm:mt-32 scroll-mt-24">
         <Head
           n="01"
           name="the new register"
+          share={`${m.n} words crept up on the web for eight years, then rose ${times.toFixed(1)}× in three.`}
           lede={
             <>
               These {m.n} words kept their meaning. They were picked by one rule: at least three times as common in{" "}
@@ -104,10 +111,11 @@ export default function FindingsStoryPage() {
       </section>
 
       {/* 02 captured */}
-      <section className="page mt-28 sm:mt-40">
+      <section id="captured" className="page mt-28 sm:mt-40 scroll-mt-24">
         <Head
           n="02"
           name="captured"
+          share="A new subject does not only bring new words. It takes old ones: claude, slack, tether."
           lede="For each subject, every word was scored on how far it moved towards it. These moved furthest. Many were ordinary words or names that a product took over. Each chart follows one word, year by year, away from its old company and towards the subject."
         >
           A new subject does not only bring new words. <em className="text-gold-violet">It takes old ones.</em>
@@ -128,10 +136,11 @@ export default function FindingsStoryPage() {
       </section>
 
       {/* 03 tides */}
-      <section className="page mt-28 sm:mt-40">
+      <section id="tides" className="page mt-28 sm:mt-40 scroll-mt-24">
         <Head
           n="03"
           name="tides"
+          share="Some of what moved on the web was never English. The crawl itself changed."
           lede="Common Crawl is a sample of the web, and the sample has weather. Whole kinds of page arrive and leave, and they drag word counts with them."
         >
           Some of what moved <em className="text-gold-violet">was never English.</em>
@@ -145,10 +154,11 @@ export default function FindingsStoryPage() {
       </section>
 
       {/* 04 unmoved */}
-      <section className="page mt-28 sm:mt-40">
+      <section id="unmoved" className="page mt-28 sm:mt-40 scroll-mt-24">
         <Head
           n="04"
           name="unmoved"
+          share="The words that did not move: karen, prompt and others still mean what they meant in 2014."
           lede="Each of these picked up a famous new sense in the last decade. Across the whole web, the old sense still outweighs it."
         >
           The words that <em className="text-gold-violet">did not move.</em>
