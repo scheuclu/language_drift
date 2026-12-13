@@ -51,6 +51,9 @@ export default function FindingsPage() {
           <span className="kicker-dot" />
           findings · 2014 → 2025
         </span>
+        <Link href="/findings/story" className="ml-4 font-mono text-xs text-foreground/55 underline underline-offset-4 hover:text-accent transition-colors">
+          animated version →
+        </Link>
         <h1 className="mt-6 font-display text-[clamp(44px,8vw,124px)] leading-[0.92] tracking-[-0.02em] max-w-5xl">
           What the words did <em className="text-gold-violet">together.</em>
         </h1>
