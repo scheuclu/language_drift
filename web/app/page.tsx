@@ -119,6 +119,12 @@ export default function LandingPage() {
           <motion.div variants={HERO_ITEM} className="mt-8 max-w-xl lg:max-w-2xl mx-auto relative z-20">
             <WordSearch />
           </motion.div>
+          <motion.p variants={HERO_ITEM} className="mt-5 font-mono text-xs sm:text-[13px] text-foreground/55">
+            “alexa” stopped being a name in 2017.{" "}
+            <Link href="/names" className="text-accent hover:underline underline-offset-4 whitespace-nowrap">
+              Is yours still one? →
+            </Link>
+          </motion.p>
           <motion.div variants={HERO_ITEM} className="mt-10 sm:mt-12">
             <FlipShowcase />
           </motion.div>
