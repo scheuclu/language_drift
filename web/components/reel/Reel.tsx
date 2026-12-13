@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CARDS, cardPath, cardWord } from "@/lib/reel";
 import { useReducedMotion } from "@/components/findings/story/useYearPlayer";
+import { Share } from "@/components/Share";
 import { CardView } from "./cards";
 
 const TAP_MS = 280; // a press shorter than this is a tap; longer is a hold (pause)
@@ -23,7 +24,6 @@ export function Reel({ start }: { start: number }) {
   const [run, setRun] = useState(0); // bumps to replay a card from its start
   const [held, setHeld] = useState(false);
   const [stopped, setStopped] = useState(false); // paused with the space bar or the button
-  const [copied, setCopied] = useState(false);
   const fill = useRef<HTMLSpanElement>(null);
   const elapsed = useRef(0);
   const press = useRef<{ t: number; x: number } | null>(null);
@@ -35,7 +35,6 @@ export function Reel({ start }: { start: number }) {
     const to = Math.max(0, Math.min(N - 1, n));
     setI(to);
     setRun((r) => r + 1);
-    setCopied(false);
     // Each card has its own address, so the one on screen can be shared.
     window.history.replaceState(null, "", cardPath(to));
   }, []);
@@ -76,33 +75,6 @@ export function Reel({ start }: { start: number }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [i, go]);
-
-  const share = async () => {
-    const url = window.location.origin + cardPath(i);
-    const title = `${card.share} — WordDrift`;
-    setStopped(true);
-    try {
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title, url });
-        setStopped(false);
-        return;
-      }
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") {
-        setStopped(false);
-        return;
-      }
-      // sharing is unavailable here: fall through and copy
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2600);
-    } catch {
-      window.prompt("Copy this link", url);
-    }
-    setStopped(false);
-  };
 
   const auto = !still && card.ms > 0;
 
@@ -222,15 +194,7 @@ export function Reel({ start }: { start: number }) {
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          onClick={share}
-          className={`px-4 py-2.5 rounded-full border whitespace-nowrap transition-colors ${
-            copied ? "border-accent/60 bg-accent/10 text-foreground" : "border-white/15 text-foreground/75 hover:text-accent hover:border-accent/40"
-          }`}
-        >
-          <span aria-live="polite">{copied ? "✓ link copied" : "share this card"}</span>
-        </button>
+        <Share key={i} path={cardPath(i)} line={card.share} quiet />
       </div>
     </main>
   );
