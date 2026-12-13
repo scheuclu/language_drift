@@ -9,6 +9,7 @@ const FILE_BYTES = N_YEARS * DIM * 4;
 
 export type YearVecs = Float32Array; // length N_YEARS * DIM
 
+const MAX_CACHED = 2000; // ~29 MB
 const cache = new Map<string, YearVecs>();
 const inflight = new Map<string, Promise<YearVecs | null>>();
 
@@ -21,8 +22,17 @@ function loadRowMap(): Promise<Map<string, number>> {
         (idx: { words: string[] }) =>
           new Map(idx.words.map((w, i) => [w, i] as const)),
       );
+    // Do not keep a failed load: on the server this module outlives a request.
+    rowMap.catch(() => {
+      rowMap = null;
+    });
   }
   return rowMap;
+}
+
+/** Whether the word has vectors at all. Rejects if the index cannot be read. */
+export async function inVocabulary(word: string): Promise<boolean> {
+  return (await loadRowMap()).has(word.toLowerCase());
 }
 
 export async function loadVectors(word: string): Promise<YearVecs | null> {
@@ -50,6 +60,9 @@ export async function loadVectors(word: string): Promise<YearVecs | null> {
         return null;
       }
       const arr = new Float32Array(buf);
+      // Bounded, oldest first: the share-card route runs this on the server,
+      // where the module lives far longer than one page view.
+      if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value!);
       cache.set(key, arr);
       return arr;
     } catch {

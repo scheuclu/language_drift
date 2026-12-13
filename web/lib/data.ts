@@ -21,6 +21,10 @@ function loadNeighborsIndex() {
       if (!r.ok) throw new Error(`Failed to load neighbors index: ${r.status}`);
       return r.json();
     });
+    // Do not keep a failed load: on the server this module outlives a request.
+    neighborsIndex.catch(() => {
+      neighborsIndex = null;
+    });
   }
   return neighborsIndex;
 }
@@ -38,6 +42,7 @@ export async function loadWord(word: string): Promise<WordData | null> {
     });
     if (!res.ok) return null; // 200 or 206
     const data = (await res.json()) as WordData;
+    if (wordCache.size >= 2000) wordCache.delete(wordCache.keys().next().value!);
     wordCache.set(key, data);
     return data;
   } catch {

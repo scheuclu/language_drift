@@ -7,7 +7,7 @@ import { Series } from "@/components/findings/Series";
 const title = "Findings — WordDrift";
 const description =
   "Patterns across thousands of words in twelve years of the web: the vocabulary that quadrupled after 2022, the words crypto and the pandemic captured, the tides of spam, and the words that refused to move.";
-export const metadata: Metadata = { title, description, openGraph: { title, description }, twitter: { title, description } };
+export const metadata: Metadata = { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
 
 const YEARS = insights.years;
 const LAST = YEARS.length - 1;
