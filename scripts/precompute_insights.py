@@ -167,16 +167,19 @@ def main():
             continue
         machine.append({"w": w, "pm": r1(F[i]), "x": round(float(ratio[i]), 1)})
     ids = [ix[m["w"]] for m in machine]
-    machine_out = {"base": BASE_YEAR, "words": machine[:36],
+    # "rest" holds the words after the 36 steepest, in the same shape, so a
+    # visual can show all of them.
+    machine_out = {"base": BASE_YEAR, "words": machine[:36], "rest": machine[36:],
                    "n": len(machine), "sum": r1(F[ids].sum(0))}
     print(f"machine: {len(machine)} words; combined pm {machine_out['sum']}")
     print("   ", ", ".join(f"{m['w']} x{m['x']}" for m in machine[:40]))
 
     # --- captured ---
     early = unit(V[:, EARLY].mean(1))
+    late3 = unit(V[:, LATE].mean(1))
     # Score every word against every subject first; a word belongs to the
     # subject it moved towards most.
-    scored = []
+    scored, centres = [], []
     for tid, title, seeds, (ya, yb) in TOPICS:
         sp = span(ya, yb)
         late = unit(V[:, sp].mean(1))
@@ -185,10 +188,11 @@ def main():
         ok = always & (F[:, EARLY].mean(1) >= CAPTURE_MIN_EARLY_PM) & (F[:, sp].mean(1) >= CAPTURE_MIN_PM) \
             & (late @ C >= 0.3) & (early @ C < 0.2) & (gain >= CAPTURE_MIN_GAIN)
         scored.append(np.where(ok, gain, -9.0))
+        centres.append(C)
     owner = np.argmax(np.stack(scored), axis=0)
     captured = []
     for t, (tid, title, seeds, (ya, yb)) in enumerate(TOPICS):
-        gain = scored[t]
+        gain, C = scored[t], centres[t]
         end = V[:, YEARS.index(yb)]   # neighbours as of the subject's last full-strength year
         items = []
         for i in np.argsort(-gain):
@@ -203,7 +207,12 @@ def main():
             before, after = contrast(early[i], end[i], early[landmark], end[landmark], w)
             if not before or not after:
                 continue
-            items.append({"w": w, "g": round(float(gain[i]), 2), "from": before, "to": after})
+            # Year by year: closeness to the company the word kept in 2014-16
+            # (the "from" words, at their 2014-16 positions) and to the subject.
+            old = unit(early[[ix[x] for x in before]].mean(0))
+            items.append({"w": w, "g": round(float(gain[i]), 2), "from": before, "to": after,
+                          "old": r1(V[i] @ old), "new": r1(V[i] @ C),
+                          "same": round(float(early[i] @ late3[i]), 2)})
         captured.append({"id": tid, "title": title, "seeds": seeds, "years": [ya, yb], "words": items})
         print(f"captured/{tid}: " + ", ".join(f"{it['w']}({it['g']})" for it in items))
 
@@ -217,7 +226,6 @@ def main():
         print(f"tide/{label}: peak {YEARS[int(s.argmax())]}  {r1(s)}")
 
     # --- stayed ---
-    late3 = unit(V[:, LATE].mean(1))
     stayed = []
     for w, sense in STAYED:
         if w not in ix or not always[ix[w]]:
@@ -231,8 +239,13 @@ def main():
         stayed.append({"w": w, "sense": sense, "same": round(s, 2),
                        "then": nearest(i, 0), "now": nearest(i, ny - 1), "pm": r1(F[i])})
 
+    # For scale: the same early-to-late similarity for every common word.
+    typical = round(float(np.median(np.einsum("nd,nd->n", early[landmark], late3[landmark]))), 2)
+    print(f"stayed: median over {len(landmark)} common words {typical}")
+
     out = {"years": YEARS, "machine": machine_out, "captured": captured,
-           "tides": tides, "stayed": stayed}
+           "tides": tides, "stayed": stayed,
+           "stayedRef": {"median": typical, "n": int(len(landmark)), "minPm": LANDMARK_PM}}
     args.out.write_text(json.dumps(out, separators=(",", ":")))
     print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes)")
 
