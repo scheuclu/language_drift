@@ -61,7 +61,7 @@ FineWeb (Common Crawl, 2014–2025)
 6. Pack per-word data into single binaries, host on Vercel Blob (range-fetched)
 ```
 
-**Noise depends on frequency.** The ~0.07/year floor holds only for common words (above ~128 uses per million). A word at 2–4 per million moves ~0.50 cosine year to year from sampling alone, so raw total drift partly rewards rarity. The site's feed uses a changepoint score instead (`scripts/precompute_feed.py`), and each word page states its own noise level.
+**Noise depends on frequency.** Common words (above ~128 uses per million) move ~0.03 cosine year to year from sampling alone; a word at 2–4 per million moves ~0.25, so raw total drift partly rewards rarity. The site's feed uses a changepoint score instead (`scripts/precompute_feed.py`), and each word page states its own noise level.
 
 Cross-year comparability is the whole game: independently-trained models each live in their own arbitrarily-rotated space, so raw cosines across years are noise. This project uses **TWEC/compass** — a shared context space trained on all years and frozen, then per-year word vectors trained against it — so the years are comparable *by construction*.
 

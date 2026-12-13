@@ -17,7 +17,7 @@ const HERO_ITEM: Variants = {
   show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.9, ease: "easeOut" } },
 };
 
-type Tag = "world" | "new" | "prose" | "spam";
+type Tag = "world" | "new" | "prose" | "spam" | "crawl";
 const TABS: { id: Tag; label: string; note: string }[] = [
   {
     id: "world",
@@ -32,12 +32,17 @@ const TABS: { id: Tag; label: string; note: string }[] = [
   {
     id: "prose",
     label: "the machines",
-    note: "Words pulled into the register of machine-written prose: “a testament to”, “in conclusion”, “crucial”.",
+    note: "Words pulled into the register of software-written text: rewritten articles from about 2017 (“likewise”, “nonetheless”), language-model prose from 2023 (“a testament to”, “delve”).",
   },
   {
     id: "spam",
     label: "the spam",
     note: "Not English changing but the web changing. Casino and pill pages grew until they owned words like “glory” and “spins”.",
+  },
+  {
+    id: "crawl",
+    label: "the crawl",
+    note: "Not English changing but the sample changing. Patent texts and citation lists left the crawl around 2018, and words like “apparatus” and “preferred” went back to their everyday company.",
   },
 ];
 
@@ -96,7 +101,7 @@ export default function LandingPage() {
           <motion.div variants={HERO_ITEM} className="flex justify-center mb-6">
             <span className="kicker">
               <span className="kicker-dot" />
-              52,894 words · 2014 → 2025
+              52,788 words · 2014 → 2025
             </span>
           </motion.div>
           <h1 className="font-display text-[clamp(44px,8.2vw,124px)] leading-[0.92] tracking-[-0.02em]">

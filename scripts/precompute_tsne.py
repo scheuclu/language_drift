@@ -66,8 +66,18 @@ def main() -> None:
     )
     import umap  # type: ignore
 
+    # Start from the two principal axes. UMAP's default spectral start did not
+    # finish in over two hours at 633k points (12 years x 52k words).
+    rng = np.random.default_rng(0)
+    sample = combined[rng.choice(len(combined), min(len(combined), 200_000), replace=False)]
+    mean = sample.mean(axis=0)
+    _, _, vt = np.linalg.svd(sample - mean, full_matrices=False)
+    start = (combined - mean) @ vt[:2].T
+    start = (start / start.std(axis=0).max() * 10.0).astype(np.float32)
+
     reducer = umap.UMAP(
         n_components=2,
+        init=start,
         n_neighbors=UMAP_N_NEIGHBORS,
         min_dist=UMAP_MIN_DIST,
         metric=UMAP_METRIC,

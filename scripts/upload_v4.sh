@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Upload the regenerated web data to Vercel Blob under data/v4/.
-# Run AFTER scripts/run_regen_500.sh + pack. Then bump web/lib/data-source.ts to v4.
+# Upload the regenerated web data to Vercel Blob under data/<version>/ (default v4).
+# Run AFTER scripts/export_web.sh. Then point web/lib/data-source.ts at the new
+# version and copy feed.json to web/lib/feed.json.
+# The token is read from web/.env.local (vercel env pull, keep only the blob line).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,8 +13,8 @@ WD="web/public/data"
 put() {
   local src="$1" dest="$2"
   echo "→ $dest  ($(du -h "$src" | cut -f1))"
-  vercel blob put "$src" --pathname "data/$VER/$dest" --access public \
-    --allow-overwrite true --rw-token "$TOKEN" >/dev/null
+  BLOB_READ_WRITE_TOKEN="$TOKEN" npx -y vercel@latest blob put "$src" \
+    --pathname "data/$VER/$dest" --access public --force >/dev/null
 }
 
 put "$WD/packed/vecs.bin"            vecs.bin
@@ -23,6 +25,6 @@ put "$WD/drift_gallery.json"         drift_gallery.json
 put "$WD/arith.bin"                  arith.bin
 put "$WD/space.bin"                  space.bin
 put "$WD/space_index.json"           space_index.json
-put "$WD/llm.json"                   llm.json
+put "$WD/space_freq.bin"             space_freq.bin
 
 echo "all uploaded to data/$VER/"
